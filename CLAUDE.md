@@ -7,6 +7,7 @@ This is a monorepo: everything below lives in this one git repo.
 - Backend: Python 3.11 managed with uv (`pyproject.toml` + `uv.lock`, no requirements.txt), FastAPI, PostgreSQL, pytest (TestClient uses `httpx2`, not `httpx`). Lives in `fiktivt-betestod-2027-backend/`.
 - Frontend: Expo (React Native), deployed as an Expo web static build. Lives in `fiktivt-betestod-2027-frontend/`. Add packages with `npx expo install`.
 - API contract: OpenAPI spec shared by backend and frontend. Lives in `fiktivt-betestod-2027-openapi/openapi.yaml`. Spec first: change `openapi.yaml` before the endpoint; a backend test checks they match.
+- Graphic profile: always use Jordbruksverket's design system (component library v23.4.5) for all UI: colours, typography, spacing and components. Reference: [Storybook](https://cdn.jordbruksverket.se/designsystem/23.4.5/package/storybook-static/?path=/docs/v%C3%A4lkommen-till-jordbruksverkets-komponentbibliotek--docs).
 - Hosting: Render free tier, defined in `render.yaml` (Blueprint) at the repo root.
 - Ask before adding dependencies.
 
