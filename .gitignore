@@ -3,6 +3,9 @@
 __pycache__/
 .pytest_cache/
 
+# Output of scripts/run_engine.py --source csv
+data/resultat/
+
 # Secrets and OS files
 .env
 .DS_Store
