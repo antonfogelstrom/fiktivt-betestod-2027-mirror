@@ -1,6 +1,6 @@
 // Statistics: totals from GET /statistik (spec 6.4, 7.6). Bars are Views with a percentage width.
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { getStatistik } from '../api';
 import Bar from '../components/Bar';
 import ErrorBox from '../components/ErrorBox';
@@ -13,6 +13,8 @@ const BAR_COLOR = { BEVILJAD: colors.ok, DELVIS: colors.orangeDark, AVSLAG: colo
 
 export default function StatisticsScreen() {
   const [state, setState] = useState({ status: 'loading' });
+  // Below this width the county table becomes one row per county (amounts don't fit in columns).
+  const narrow = useWindowDimensions().width < 600;
 
   const load = useCallback(async () => {
     setState({ status: 'loading' });
@@ -67,22 +69,38 @@ export default function StatisticsScreen() {
       </Section>
 
       <Section title="Län">
-        <View style={[styles.tr, styles.th]}>
-          <Text style={[text.small, styles.cellName, styles.bold]}>Län</Text>
-          <Text style={[text.small, styles.cellNum, styles.bold]}>Ansökningar</Text>
-          <Text style={[text.small, styles.cellNum, styles.bold]}>Beviljade</Text>
-          <Text style={[text.small, styles.cellKr, styles.bold]}>Utbetalt</Text>
-        </View>
-        <View>
-          {s.per_lan.map((l, i) => (
-            <View key={l.lan ?? 'none'} style={[styles.tr, i % 2 === 1 && styles.striped]}>
-              <Text style={[text.body, styles.cellName]}>{l.lan ?? 'Inget län (gården hittades inte)'}</Text>
-              <Text style={[text.body, styles.cellNum]}>{l.antal}</Text>
-              <Text style={[text.body, styles.cellNum]}>{l.beviljade}</Text>
-              <Text style={[text.body, styles.cellKr]}>{kr(l.belopp_kr)}</Text>
+        {narrow ? (
+          // Phones: one row per county, the name and a summary line, instead of four narrow columns.
+          <View>
+            {s.per_lan.map((l, i) => (
+              <View key={l.lan ?? 'none'} style={[styles.tr, styles.trStacked, i % 2 === 1 && styles.striped]}>
+                <Text style={[text.body, styles.bold]}>{l.lan ?? 'Inget län (gården hittades inte)'}</Text>
+                <Text style={[text.small, styles.muted]}>
+                  {l.antal} ansökningar · {l.beviljade} beviljade · {kr(l.belopp_kr)}
+                </Text>
+              </View>
+            ))}
+          </View>
+        ) : (
+          <>
+            <View style={[styles.tr, styles.th]}>
+              <Text style={[text.small, styles.cellName, styles.bold]}>Län</Text>
+              <Text style={[text.small, styles.cellNum, styles.bold]}>Ansökningar</Text>
+              <Text style={[text.small, styles.cellNum, styles.bold]}>Beviljade</Text>
+              <Text style={[text.small, styles.cellKr, styles.bold]}>Utbetalt</Text>
             </View>
-          ))}
-        </View>
+            <View>
+              {s.per_lan.map((l, i) => (
+                <View key={l.lan ?? 'none'} style={[styles.tr, i % 2 === 1 && styles.striped]}>
+                  <Text style={[text.body, styles.cellName]}>{l.lan ?? 'Inget län (gården hittades inte)'}</Text>
+                  <Text style={[text.body, styles.cellNum]}>{l.antal}</Text>
+                  <Text style={[text.body, styles.cellNum]}>{l.beviljade}</Text>
+                  <Text style={[text.body, styles.cellKr]}>{kr(l.belopp_kr)}</Text>
+                </View>
+              ))}
+            </View>
+          </>
+        )}
         <Text style={[text.small, styles.muted]}>Beviljade = BEVILJAD + DELVIS.</Text>
       </Section>
     </View>
@@ -121,5 +139,6 @@ const styles = StyleSheet.create({
   cellName: { flex: 2 },
   cellNum: { flex: 1, textAlign: 'right', fontVariant: ['tabular-nums'] },
   cellKr: { flex: 1.4, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  trStacked: { flexDirection: 'column', gap: space.s050 },
   muted: { color: colors.gray060 },
 });

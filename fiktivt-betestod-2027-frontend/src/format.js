@@ -2,16 +2,19 @@
 const krFormat = new Intl.NumberFormat('sv-SE', { maximumFractionDigits: 0 });
 const numFormat = new Intl.NumberFormat('sv-SE', { maximumFractionDigits: 2 });
 
-// 36000 -> "36 000 kr" (sv-SE groups with a non-breaking space)
+// A non-breaking space, so a unit never ends up alone on the next line.
+const NBSP = '\u00a0';
+
+// 36000 -> "36 000 kr" (sv-SE groups with a non-breaking space; the unit is joined with one too)
 export function kr(n) {
   if (n === null || n === undefined) return '–';
-  return `${krFormat.format(n)} kr`;
+  return `${krFormat.format(n)}${NBSP}kr`;
 }
 
 // 30 -> "30 ha", 20.25 -> "20,25 ha"
 export function ha(x) {
   if (x === null || x === undefined) return '–';
-  return `${numFormat.format(x)} ha`;
+  return `${numFormat.format(x)}${NBSP}ha`;
 }
 
 // A plain number with up to two decimals, Swedish style ("21,5").

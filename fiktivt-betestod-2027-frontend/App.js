@@ -12,7 +12,7 @@ import Sun from './src/components/Sun';
 import CalculatorScreen from './src/screens/CalculatorScreen';
 import DecisionsScreen from './src/screens/DecisionsScreen';
 import StatisticsScreen from './src/screens/StatisticsScreen';
-import { colors, focusRing, font, safeTop, space, text } from './src/theme';
+import { colors, font, safeTop, space, text } from './src/theme';
 
 const TABS = [
   { key: 'calculator', label: 'Kalkylator', Screen: CalculatorScreen, fetchesOnMount: false },
@@ -81,12 +81,11 @@ export default function App() {
                 accessibilityRole="tab"
                 accessibilityState={{ selected: active }}
                 onPress={() => setTab(t.key)}
-                style={({ hovered, focused }) => [
+                style={({ hovered }) => [
                   styles.tab,
                   narrow && styles.tabNarrow,
                   active && styles.tabActive,
                   hovered && !active && styles.tabHover,
-                  focused && focusRing,
                 ]}
               >
                 <Text numberOfLines={1} style={[styles.tabText, narrow && styles.tabTextNarrow, active && styles.tabTextActive]}>
