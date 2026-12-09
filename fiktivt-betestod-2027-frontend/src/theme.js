@@ -1,0 +1,137 @@
+// The "night pasture" design, coloured with Jordbruksverket's design-system palette v23.4.5
+// (used as a style guide only, CLAUDE.md). Every colour is a `--jv-*` token from the Storybook's CSS,
+// converted from HSL to hex; translucent values are that token with an alpha. Every colour, size and
+// space value in the app goes through this file, so the look can be switched in one place.
+import { Platform } from 'react-native';
+
+export const colors = {
+  // Base
+  page: '#2e614c', // --jv-mork-gron (the sky)
+  hillFar: '#514939', // --jv-mork-brun
+  hillMid: '#525147', // --jv-gra-070
+  hillNear: '#1b1b18', // --jv-gra-090
+  moon: '#fffef5', // --jv-latt-beige
+  moonGlow: '#fbef74', // --jv-ljus-gul
+  text: '#fffef5', // --jv-latt-beige
+  heading: '#fffef5', // --jv-latt-beige
+  gray060: '#e7e7e4', // --jv-gra-010 (muted text)
+  white: '#ffffff', // --jv-gra-000
+  black: '#000000', // --jv-gra-100
+
+  // Accent: buttons, links, chips, logo
+  primary: '#c2ddb0', // --jv-ljus-gron (fills and borders)
+  primaryText: '#e4f0db', // --jv-latt-gron (accent text: 4.5:1 or more on the glass cards)
+  onPrimary: '#1b1b18', // --jv-gra-090 (text on an accent fill)
+  tabActive: '#dd7300', // --jv-mellan-orange (as the design system's active tab)
+
+  // Glass surfaces
+  card: 'rgba(255, 254, 245, 0.08)', // --jv-latt-beige
+  cardBorder: 'rgba(255, 254, 245, 0.2)', // --jv-latt-beige
+  headerBg: 'rgba(27, 27, 24, 0.45)', // --jv-gra-090
+  footerBg: 'rgba(27, 27, 24, 0.6)', // --jv-gra-090
+  inputBg: 'rgba(27, 27, 24, 0.35)', // --jv-gra-090
+  gray010: 'rgba(255, 254, 245, 0.12)', // --jv-latt-beige (bar track, disabled fill)
+  gray030: 'rgba(255, 254, 245, 0.3)', // --jv-latt-beige (disabled border, switch off)
+  gray050: '#b8b7ad', // --jv-gra-030 (input border, placeholder)
+  brownMid: 'rgba(255, 254, 245, 0.12)', // --jv-latt-beige (table row rules)
+  brownAccent: 'rgba(230, 215, 189, 0.45)', // --jv-ljus-brun (table header rule)
+  striped: 'rgba(255, 254, 245, 0.04)', // --jv-latt-beige
+  rowHover: 'rgba(194, 221, 176, 0.12)', // --jv-ljus-gron
+
+  // Status: a `latt-*` JV colour for text and borders (4.5:1 or more on the cards),
+  // a tint of its darker partner behind it
+  ok: '#e4f0db', // --jv-latt-gron
+  greenLight: 'rgba(96, 154, 108, 0.3)', // --jv-mellan-gron
+  orangeDark: '#fbe4cb', // --jv-latt-orange
+  orangeLight: 'rgba(221, 115, 0, 0.22)', // --jv-mellan-orange
+  brownLight: 'rgba(221, 115, 0, 0.22)', // --jv-mellan-orange
+  redDark: '#f8e9e8', // --jv-latt-rod
+  redLight: 'rgba(156, 38, 28, 0.4)', // --jv-mork-rod
+  blueDark: '#d0eaf1', // --jv-ljus-bla
+  blueLight: 'rgba(73, 159, 182, 0.25)', // --jv-mellan-bla
+};
+
+// System font, as in the original design.
+const family = undefined;
+
+export const font = {
+  family,
+  size080: 11,
+  size090: 13,
+  size100: 16,
+  size110: 19,
+  size120: 23,
+  size130: 28,
+  size140: 36,
+  regular: '400',
+  medium: '400',
+  demibold: '600',
+  bold: '700',
+  heavy: '800',
+  lineHeight: 1.5,
+  headingLineHeight: 1.25,
+};
+
+export const space = {
+  s050: 2,
+  s060: 4,
+  s070: 6,
+  s080: 8,
+  s090: 12,
+  s100: 16,
+  s105: 20,
+  s110: 24,
+  s120: 32,
+  s130: 48,
+};
+
+export const radius = {
+  r010: 4, // inputs, bar tracks
+  r015: 6,
+  r020: 12, // buttons
+  r030: 24, // glass cards
+  tag: 999, // pills
+};
+
+// Keyboard focus ring (web only).
+export const focusRing =
+  Platform.OS === 'web'
+    ? { outlineStyle: 'solid', outlineWidth: 2, outlineColor: colors.primary, outlineOffset: 2 }
+    : {};
+
+// Shared text styles.
+export const text = {
+  body: { fontFamily: font.family, fontSize: font.size100, color: colors.text, lineHeight: font.size100 * font.lineHeight },
+  small: { fontFamily: font.family, fontSize: font.size090, color: colors.text, lineHeight: font.size090 * font.lineHeight },
+  h2: {
+    fontFamily: font.family,
+    fontSize: font.size120,
+    fontWeight: font.heavy,
+    color: colors.heading,
+    lineHeight: font.size120 * font.headingLineHeight,
+    letterSpacing: 0.5,
+  },
+  h3: {
+    fontFamily: font.family,
+    fontSize: font.size110,
+    fontWeight: font.heavy,
+    color: colors.heading,
+    lineHeight: font.size110 * font.headingLineHeight,
+    letterSpacing: 0.3,
+  },
+  label: { fontFamily: font.family, fontSize: font.size100, fontWeight: font.demibold, color: colors.text },
+  mono: { fontFamily: Platform.select({ web: 'monospace', ios: 'Menlo', default: 'monospace' }), fontSize: font.size090, color: colors.text },
+};
+
+// Glass card.
+export const card = {
+  backgroundColor: colors.card,
+  borderColor: colors.cardBorder,
+  borderWidth: 1,
+  borderRadius: radius.r030,
+  padding: space.s110,
+  shadowColor: colors.black,
+  shadowOpacity: 0.4,
+  shadowRadius: 30,
+  shadowOffset: { width: 0, height: 12 },
+};

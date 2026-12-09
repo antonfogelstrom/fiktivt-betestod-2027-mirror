@@ -1,47 +1,47 @@
+// Fiktivt betesstöd 2027 in the "night pasture" look, coloured from the JV palette (src/theme.js): header with three tabs switched with state
+// (no navigation library), the API status line with a cold-start banner and Retry, and a footer.
+// Everything is fictional.
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { API_URL, health, MOCK } from './src/api';
+import Banner from './src/components/Banner';
+import Button from './src/components/Button';
+import CalculatorScreen from './src/screens/CalculatorScreen';
+import DecisionsScreen from './src/screens/DecisionsScreen';
+import StatisticsScreen from './src/screens/StatisticsScreen';
+import { colors, focusRing, font, space, text } from './src/theme';
 
-// Must be written exactly like this so Expo inlines it at build time.
-// render.yaml sets it for the deployed site; locally we call the dev API.
-const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000';
+const TABS = [
+  { key: 'calculator', label: 'Calculator', Screen: CalculatorScreen, fetchesOnMount: false },
+  { key: 'decisions', label: 'Decisions', Screen: DecisionsScreen, fetchesOnMount: true },
+  { key: 'statistics', label: 'Statistics', Screen: StatisticsScreen, fetchesOnMount: true },
+];
 
-const COLORS = {
-  sky: '#0b1f14', // deep night green
-  hillFar: '#143a24',
-  hillMid: '#1d5232',
-  hillNear: '#276b40',
-  accent: '#b6e36b', // fresh grass lime
-  text: '#f1f7ec',
-  muted: '#9db8a3',
-  glass: 'rgba(255, 255, 255, 0.07)',
-  glassBorder: 'rgba(255, 255, 255, 0.16)',
-  ok: '#7ee08a',
-  wait: '#f3c969',
-  error: '#ff7a7a',
-};
-
-const STATUS = {
-  loading: { label: 'Waking up the API', color: COLORS.wait },
-  ok: { label: 'API online', color: COLORS.ok },
-  error: { label: 'API offline', color: COLORS.error },
-};
+// After this long without an answer we explain the free-tier cold start.
+const COLD_START_HINT_MS = 3000;
 
 export default function App() {
-  const [state, setState] = useState({ status: 'loading' });
+  const [tab, setTab] = useState('calculator');
+  const [api, setApi] = useState({ status: 'loading', slow: false });
+  // Bumped by Retry: remounts the screens that load data, so they fetch again (the calculator keeps its form).
+  const [attempt, setAttempt] = useState(0);
 
-  useEffect(() => {
-    // GET /hello -> HelloResponse, see fiktivt-betestod-2027-openapi/openapi.yaml
-    fetch(`${API_URL}/hello`)
-      .then((response) => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        return response.json();
-      })
-      .then((body) => setState({ status: 'ok', message: body.message }))
-      .catch((error) => setState({ status: 'error', error: String(error) }));
+  const check = useCallback(() => {
+    setApi({ status: 'loading', slow: false });
+    const timer = setTimeout(() => setApi((a) => (a.status === 'loading' ? { ...a, slow: true } : a)), COLD_START_HINT_MS);
+    health()
+      .then(() => setApi({ status: 'ok' }))
+      .catch(() => setApi({ status: 'error' }))
+      .finally(() => clearTimeout(timer));
   }, []);
 
-  const status = STATUS[state.status];
+  useEffect(check, [check]);
+
+  const retry = () => {
+    check();
+    setAttempt((n) => n + 1);
+  };
 
   return (
     <View style={styles.page}>
@@ -53,224 +53,173 @@ export default function App() {
       <View style={[styles.decor, styles.hill, styles.hillNear]} />
 
       <View style={styles.header}>
-        <View style={styles.brand}>
-          <View style={styles.logo}>
-            <Text style={styles.logoText}>🌾</Text>
+        <View style={[styles.inner, styles.headerRow]}>
+          <View style={styles.brand}>
+            <View style={styles.logo}>
+              <Text style={styles.logoText}>🌾</Text>
+            </View>
+            <View>
+              <Text style={styles.headerTitle} accessibilityRole="header">
+                Fiktivt betesstöd
+              </Text>
+              <Text style={styles.headerSubtitle}>Fictional grazing support</Text>
+            </View>
           </View>
-          <View>
-            <Text style={styles.headerTitle}>Fiktivt betesstöd</Text>
-            <Text style={styles.headerSubtitle}>Fictional grazing support</Text>
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>2027</Text>
           </View>
         </View>
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>2027</Text>
+        <View style={[styles.inner, styles.tabs]} accessibilityRole="tablist">
+          {TABS.map((t) => {
+            const active = t.key === tab;
+            return (
+              <Pressable
+                key={t.key}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
+                onPress={() => setTab(t.key)}
+                style={({ hovered, focused }) => [
+                  styles.tab,
+                  active && styles.tabActive,
+                  hovered && !active && styles.tabHover,
+                  focused && focusRing,
+                ]}
+              >
+                <Text style={[styles.tabText, active && styles.tabTextActive]}>{t.label}</Text>
+              </Pressable>
+            );
+          })}
         </View>
       </View>
 
-      <View style={styles.container}>
-        <View style={styles.card}>
-          <View style={styles.statusPill}>
-            <View style={[styles.statusDot, { backgroundColor: status.color }]} />
-            <Text style={[styles.statusText, { color: status.color }]}>{status.label}</Text>
-          </View>
-
-          {state.status === 'loading' && (
-            <Text style={styles.info}>
-              Contacting the API… (a sleeping free-tier API can take about a minute to wake up)
-            </Text>
-          )}
-          {state.status === 'ok' && <Text style={styles.message}>{state.message}</Text>}
-          {state.status === 'error' && (
-            <Text style={styles.error}>Could not reach the API: {state.error}</Text>
-          )}
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+        <View style={[styles.inner, styles.content]}>
+          <ApiStatus api={api} onRetry={retry} />
+          {TABS.map(({ key, Screen, fetchesOnMount }) => (
+            // Every tab stays mounted, so the form and the loaded list survive a tab switch.
+            <View key={key} style={key === tab ? undefined : styles.hidden}>
+              <Screen key={fetchesOnMount ? attempt : 0} />
+            </View>
+          ))}
         </View>
-      </View>
+      </ScrollView>
 
       <View style={styles.footer}>
-        <Text style={styles.footerText}>
-          Everything here is fictional: no real agency rules or data.
+        <Text style={styles.footerText}>Everything here is fictional: no real agency rules or data.</Text>
+        <Text style={styles.footerApi}>
+          API · {MOCK ? 'MOCK (EXPO_PUBLIC_API_MOCK=1, spec fixture data)' : API_URL}
         </Text>
-        <Text style={styles.apiUrl}>API · {API_URL}</Text>
       </View>
       <StatusBar style="light" />
     </View>
   );
 }
 
+function ApiStatus({ api, onRetry }) {
+  if (api.status === 'ok') return null;
+  if (api.status === 'loading') {
+    if (!api.slow) return null;
+    return (
+      <Banner kind="warning" title="Waking up the API">
+        The API runs on a free tier and sleeps when idle. It can take about a minute to wake up; the page
+        fills in by itself when it answers.
+      </Banner>
+    );
+  }
+  return (
+    <Banner kind="error" title="API offline" action={<Button title="Retry" onPress={onRetry} compact />}>
+      {`Could not reach ${API_URL}. If it was asleep, wait a moment and retry.`}
+    </Banner>
+  );
+}
+
 const styles = StyleSheet.create({
-  page: {
-    flex: 1,
-    backgroundColor: COLORS.sky,
-    overflow: 'hidden',
-  },
-  decor: {
-    position: 'absolute',
-    pointerEvents: 'none',
-  },
+  page: { flex: 1, backgroundColor: colors.page, overflow: 'hidden' },
+  decor: { position: 'absolute', pointerEvents: 'none' },
   moonGlow: {
     top: -120,
     right: -80,
     width: 420,
     height: 420,
     borderRadius: 210,
-    backgroundColor: COLORS.accent,
-    opacity: 0.06,
+    backgroundColor: colors.moonGlow,
+    opacity: 0.08,
   },
   moon: {
-    top: 70,
+    top: 150,
     right: 70,
     width: 90,
     height: 90,
     borderRadius: 45,
-    backgroundColor: '#e9f5c9',
+    backgroundColor: colors.moon,
     opacity: 0.85,
-    shadowColor: COLORS.accent,
+    shadowColor: colors.moonGlow,
     shadowOpacity: 0.6,
     shadowRadius: 40,
   },
-  hill: {
-    width: 1800,
-    height: 1800,
-    borderRadius: 900,
-  },
-  hillFar: {
-    bottom: -1560,
-    left: -900,
-    backgroundColor: COLORS.hillFar,
-  },
-  hillMid: {
-    bottom: -1640,
-    right: -1000,
-    backgroundColor: COLORS.hillMid,
-  },
-  hillNear: {
-    bottom: -1720,
-    left: -500,
-    backgroundColor: COLORS.hillNear,
-  },
+  hill: { width: 1800, height: 1800, borderRadius: 900 },
+  hillFar: { bottom: -1560, left: -900, backgroundColor: colors.hillFar },
+  hillMid: { bottom: -1640, right: -1000, backgroundColor: colors.hillMid },
+  hillNear: { bottom: -1720, left: -500, backgroundColor: colors.hillNear },
+  inner: { width: '100%', maxWidth: 1110, alignSelf: 'center', paddingHorizontal: space.s110 },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 18,
-    paddingHorizontal: 24,
-    borderBottomColor: COLORS.glassBorder,
+    paddingTop: space.s105,
+    borderBottomColor: colors.cardBorder,
     borderBottomWidth: 1,
-    backgroundColor: 'rgba(11, 31, 20, 0.6)',
+    backgroundColor: colors.headerBg,
+    gap: space.s090,
   },
-  brand: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
+  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: space.s090 },
   logo: {
     width: 42,
     height: 42,
     borderRadius: 12,
-    backgroundColor: COLORS.accent,
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  logoText: {
-    fontSize: 22,
-  },
-  headerTitle: {
-    color: COLORS.text,
-    fontSize: 20,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  headerSubtitle: {
-    color: COLORS.muted,
-    fontSize: 12,
-    letterSpacing: 2,
-    textTransform: 'uppercase',
-  },
+  logoText: { fontSize: 22 },
+  headerTitle: { color: colors.text, fontSize: 20, fontWeight: font.heavy, letterSpacing: 0.5 },
+  headerSubtitle: { color: colors.gray060, fontSize: 12, letterSpacing: 2, textTransform: 'uppercase' },
   badge: {
-    borderColor: COLORS.accent,
+    borderColor: colors.primary,
     borderWidth: 1,
     borderRadius: 999,
-    paddingVertical: 4,
-    paddingHorizontal: 12,
+    paddingVertical: space.s060,
+    paddingHorizontal: space.s090,
   },
-  badgeText: {
-    color: COLORS.accent,
-    fontWeight: '700',
-    letterSpacing: 2,
+  badgeText: { color: colors.primaryText, fontWeight: font.bold, letterSpacing: 2 },
+  tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s060 },
+  tab: {
+    paddingVertical: space.s090,
+    paddingHorizontal: space.s100,
+    borderBottomWidth: 3,
+    borderBottomColor: 'transparent',
+    marginBottom: -1,
   },
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-  },
-  card: {
-    backgroundColor: COLORS.glass,
-    borderColor: COLORS.glassBorder,
-    borderWidth: 1,
-    borderRadius: 24,
-    paddingVertical: 40,
-    paddingHorizontal: 32,
-    alignItems: 'center',
-    gap: 20,
-    maxWidth: 560,
-    width: '100%',
-    shadowColor: '#000',
-    shadowOpacity: 0.4,
-    shadowRadius: 30,
-    shadowOffset: { width: 0, height: 12 },
-  },
-  statusPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: 'rgba(0, 0, 0, 0.25)',
-    borderRadius: 999,
-    paddingVertical: 6,
-    paddingHorizontal: 14,
-  },
-  statusDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  statusText: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 1,
+  tabHover: { backgroundColor: colors.rowHover },
+  tabActive: { borderBottomColor: colors.tabActive },
+  tabText: {
+    fontFamily: font.family,
+    fontSize: font.size090,
+    fontWeight: font.bold,
+    letterSpacing: 1.5,
     textTransform: 'uppercase',
+    color: colors.gray060,
   },
-  message: {
-    fontSize: 44,
-    fontWeight: '800',
-    color: COLORS.accent,
-    textAlign: 'center',
-  },
-  info: {
-    fontSize: 16,
-    color: COLORS.text,
-    textAlign: 'center',
-    lineHeight: 24,
-  },
-  error: {
-    fontSize: 16,
-    color: COLORS.error,
-    textAlign: 'center',
-  },
+  tabTextActive: { color: colors.primaryText },
+  scroll: { flex: 1 },
+  scrollContent: { paddingVertical: space.s110 },
+  content: { gap: space.s110 },
+  hidden: { display: 'none' },
   footer: {
-    paddingVertical: 14,
-    paddingHorizontal: 24,
+    paddingVertical: space.s090,
+    paddingHorizontal: space.s110,
     alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(0, 0, 0, 0.35)',
+    gap: space.s060,
+    backgroundColor: colors.footerBg,
   },
-  footerText: {
-    fontSize: 12,
-    color: COLORS.text,
-  },
-  apiUrl: {
-    fontSize: 11,
-    color: COLORS.muted,
-    fontFamily: 'monospace',
-  },
+  footerText: { ...text.small },
+  footerApi: { ...text.mono, color: colors.gray060, fontSize: font.size080 },
 });

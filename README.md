@@ -38,3 +38,12 @@ cd fiktivt-betestod-2027-frontend
 npm install
 npm run web                                     # Expo dev server; press w to open the browser
 ```
+
+Before the API endpoints exist (#9), run the frontend against built-in fixture data
+(the three applications from `plan/spec/09-api.md` 6.7) with mock mode:
+
+```bash
+EXPO_PUBLIC_API_MOCK=1 npm run web
+```
+
+Manual test checklist: [fiktivt-betestod-2027-frontend/TESTING.md](fiktivt-betestod-2027-frontend/TESTING.md).
