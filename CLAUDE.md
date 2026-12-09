@@ -14,10 +14,27 @@ This is a monorepo: everything below lives in this one git repo.
 ## How we work
 - Plan first (plan mode), get the plan approved, then build.
 - Commit only when asked. Never push without being asked.
-- Pushing and PRs: always create a new branch named after the work and push that
-  (`git push -u origin <branch>`). Never push to `main` or reuse an existing branch.
-  The remote is Forgejo (codefloe.com), so `gh` doesn't work: share the compare link
-  (`…/compare/main...<branch>`) with a ready-to-paste PR title and description.
+- Pushing and PRs: always create a new branch from the latest `origin/main`, named after
+  the work, and push that (`git push -u origin <branch>`). Never push to `main` or reuse
+  an existing branch.
+- After pushing, open the PR yourself and share its link. The remote is Forgejo
+  (codefloe.com), so `gh` doesn't work: call the Forgejo API with the codefloe.com
+  credentials that git keeps in the macOS keychain (`git credential fill`). Never print,
+  log or store them. Skip the create step if the branch already has an open PR. If the
+  API call fails, fall back to sharing the compare link (`…/compare/main...<branch>`)
+  with a ready-to-paste title and description.
+  ```sh
+  API=https://codefloe.com/api/v1/repos/antonfogelstrom/fiktivt-betestod-2027
+  auth() { printf 'protocol=https\nhost=codefloe.com\n\n' | git credential fill \
+    | awk '/^username=/{u=substr($0,10)} /^password=/{p=substr($0,10)} END{printf "user = \"%s:%s\"\n",u,p}'; }
+  # 1. Already an open PR for the branch?
+  auth | curl -sS --config - "$API/pulls?state=open&limit=50" \
+    | jq -r '.[] | select(.head.ref=="<branch>") | .html_url'
+  # 2. Create it. Build pr.json in a temp dir (not the repo) with jq:
+  #    {title, body, head: "<branch>", base: "main"}
+  auth | curl -sS --config - -X POST -H 'Content-Type: application/json' \
+    --data @pr.json "$API/pulls" | jq -r .html_url
+  ```
 - English for docs, comments and answers. Table and field names stay Swedish.
 
 ## Today's goals
