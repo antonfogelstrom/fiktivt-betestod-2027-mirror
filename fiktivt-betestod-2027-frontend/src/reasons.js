@@ -1,15 +1,15 @@
-// Plain-English explanations of the reason codes in `koder` / `orsak` (spec 3.4, 7.7),
+// Plain-Swedish explanations (the UI is in Swedish) of the reason codes in `koder` / `orsak` (spec 3.4, 7.7),
 // paraphrased from docs/rules.md and docs/decision-log.md. Everything is fictional.
 const TEXTS = {
-  'DATA:inkommen_datum': 'The date received is missing (D-14).',
-  'DATA:betesmark_ha': 'The pasture area is missing, zero or negative (D-14, D-17).',
-  R1: 'The farm is not eligible: invalid or unknown farm number, or registered on or after 1 January 2027.',
-  R7: 'Replaced by a later application for the same farm.',
-  R2: 'Received outside 1 March – 10 May 2027.',
-  R3: 'Fewer than 5 livestock units.',
-  R5: 'Too few animals for the area (under 0.2 livestock units per ha): support is paid for DE / 0.2 ha only.',
-  R6: 'Reduced by the 80,000 kr cap per applicant.',
-  R9: 'Amounts under 500 kr are not paid.',
+  'DATA:inkommen_datum': 'Inkommet datum saknas (D-14).',
+  'DATA:betesmark_ha': 'Betesmarkens areal saknas, är noll eller negativ (D-14, D-17).',
+  R1: 'Gården är inte stödberättigad: ogiltigt eller okänt gårdsnummer, eller registrerad den 1 januari 2027 eller senare.',
+  R7: 'Ersatt av en senare ansökan för samma gård.',
+  R2: 'Inkommen utanför 1 mars – 10 maj 2027.',
+  R3: 'Färre än 5 djurenheter.',
+  R5: 'För få djur för arealen (under 0,2 djurenheter per ha): stöd betalas bara för DE / 0,2 ha.',
+  R6: 'Sänkt av taket på 80 000 kr per sökande.',
+  R9: 'Belopp under 500 kr betalas inte ut.',
 };
 
 const LATE = /^R2:-(\d+)%$/;
@@ -19,9 +19,9 @@ export function explain(kod) {
   const late = LATE.exec(kod);
   if (late) {
     const n = Number(late[1]);
-    return `Late: ${n} working day${n === 1 ? '' : 's'} after 15 April, so the amount is reduced by ${n}%.`;
+    return `Sen: ${n} arbetsdag${n === 1 ? '' : 'ar'} efter 15 april, så beloppet sänks med ${n} %.`;
   }
-  if (kod === 'R2:-%') return 'Late: received after 15 April, so the amount is reduced by 1% per working day.';
+  if (kod === 'R2:-%') return 'Sen: inkommen efter 15 april, så beloppet sänks med 1 % per arbetsdag.';
   return kod;
 }
 

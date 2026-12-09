@@ -23,8 +23,8 @@
       body {
         height: 100%;
         /* The header's colour as it looks on screen (colors.headerBg over colors.page in
-           src/theme.js), so the safe-area strip beside the camera blends into the header.
-           Also dark from the first paint, so there's no white flash before React mounts. */
+           src/theme.js), so the side and bottom safe-area strips blend in. Also dark from the
+           first paint, so there's no white flash before React mounts. */
         background-color: #254235;
       }
       /* These styles disable body scrolling if you are using <ScrollView> */
@@ -36,17 +36,17 @@
         display: flex;
         height: 100%;
         flex: 1;
-        /* Keep the app clear of the camera cutout and the gesture bar. The insets are 0 outside
-           the fullscreen app, and the strips they leave show the body's header colour. */
+        /* Keep the app clear of the gesture bar and of a camera on the side (landscape). No top
+           padding: the header reaches the top edge and makes room for the camera itself
+           (safeTop in src/theme.js). The insets are 0 outside the fullscreen app. */
         box-sizing: border-box;
-        padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
-          env(safe-area-inset-left);
+        padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
       }
     </style>
   </head>
 
   <body>
-    <noscript> You need to enable JavaScript to run this app. </noscript>
+    <noscript> Du behöver slå på JavaScript för att använda appen. </noscript>
     <!-- The root element for your Expo app. -->
     <div id="root"></div>
   </body>

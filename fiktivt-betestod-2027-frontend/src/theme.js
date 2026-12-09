@@ -10,8 +10,26 @@ export const colors = {
   hillFar: '#514939', // --jv-mork-brun
   hillMid: '#525147', // --jv-gra-070
   hillNear: '#1b1b18', // --jv-gra-090
-  moon: '#fffef5', // --jv-latt-beige
-  moonGlow: '#fbef74', // --jv-ljus-gul
+  sun: '#fffef5', // --jv-latt-beige
+  sunGlow: '#fbef74', // --jv-ljus-gul (glow and rays)
+
+  // Farm landscape (src/components/Landscape.js)
+  cloud: '#fffef5', // --jv-latt-beige, drawn at low opacity
+  barn: '#9c261c', // --jv-mork-rod (falu red)
+  barnTrim: '#fffef5', // --jv-latt-beige
+  barnRoof: '#37362f', // --jv-gra-080
+  silo: '#d0cfc8', // --jv-gra-020
+  fence: '#ad8843', // --jv-mellan-brun
+  cow: '#ad8843', // --jv-mellan-brun
+  animalLight: '#fffef5', // --jv-latt-beige (sheep wool, cow patch)
+  animalDark: '#37362f', // --jv-gra-080 (legs, sheep faces)
+  furrow: '#ad8843', // --jv-mellan-brun (ploughed rows)
+  tractor: '#dd7300', // --jv-mellan-orange
+  tractorWindow: '#d0eaf1', // --jv-ljus-bla
+  dust: '#e7e7e4', // --jv-gra-010 (exhaust smoke, dust behind the harrow)
+  farmerSuit: '#499fb6', // --jv-mellan-bla (boiler suit)
+  farmerSkin: '#e6d7bd', // --jv-ljus-brun
+  farmerHat: '#fbef74', // --jv-ljus-gul (straw hat)
   text: '#fffef5', // --jv-latt-beige
   heading: '#fffef5', // --jv-latt-beige
   gray060: '#e7e7e4', // --jv-gra-010 (muted text)
@@ -25,8 +43,8 @@ export const colors = {
   tabActive: '#dd7300', // --jv-mellan-orange (as the design system's active tab)
 
   // Glass surfaces
-  card: 'rgba(255, 254, 245, 0.08)', // --jv-latt-beige
-  cardBorder: 'rgba(255, 254, 245, 0.2)', // --jv-latt-beige
+  card: 'rgba(27, 27, 24, 0.55)', // --jv-gra-090 (dark frosted glass, blurred in `card` below)
+  cardBorder: 'rgba(255, 254, 245, 0.14)', // --jv-latt-beige
   headerBg: 'rgba(27, 27, 24, 0.45)', // --jv-gra-090
   footerBg: 'rgba(27, 27, 24, 0.6)', // --jv-gra-090
   inputBg: 'rgba(27, 27, 24, 0.35)', // --jv-gra-090
@@ -93,6 +111,15 @@ export const radius = {
   tag: 999, // pills
 };
 
+// Top padding for the header: `min` px below the camera cutout / status bar area in the
+// fullscreen installed app (needs viewport-fit=cover in public/index.html), so the header's
+// background reaches the top edge of the phone while its content stays clear of the camera.
+// The inset is 0 in a normal browser; native builds get the plain number.
+export function safeTop(min) {
+  if (Platform.OS !== 'web') return min;
+  return `calc(${min}px + env(safe-area-inset-top))`;
+}
+
 // Keyboard focus ring (web only).
 export const focusRing =
   Platform.OS === 'web'
@@ -123,9 +150,10 @@ export const text = {
   mono: { fontFamily: Platform.select({ web: 'monospace', ios: 'Menlo', default: 'monospace' }), fontSize: font.size090, color: colors.text },
 };
 
-// Glass card.
+// Frosted-glass card: dark and blurring the landscape behind it (backdrop-filter, web only).
 export const card = {
   backgroundColor: colors.card,
+  ...(Platform.OS === 'web' ? { backdropFilter: 'blur(14px) saturate(120%)' } : {}),
   borderColor: colors.cardBorder,
   borderWidth: 1,
   borderRadius: radius.r030,

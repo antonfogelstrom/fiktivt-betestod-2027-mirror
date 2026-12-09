@@ -14,7 +14,7 @@ export default function DecisionBadge({ beslut, large = false }) {
   return (
     <View
       style={[styles.tag, large && styles.large, { backgroundColor: v.backgroundColor, borderColor: v.borderColor }]}
-      accessibilityLabel={`Decision ${beslut}`}
+      accessibilityLabel={`Beslut ${beslut}`}
     >
       <Text style={[styles.text, large && styles.largeText, { color: v.color }]}>{beslut}</Text>
     </View>

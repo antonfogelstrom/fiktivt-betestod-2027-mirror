@@ -13,6 +13,7 @@ import ReasonList from '../components/ReasonList';
 import Section from '../components/Section';
 import TraceTable from '../components/TraceTable';
 import { DJURSLAG } from '../constants';
+import { valideringstext } from '../errors';
 import { date, kr } from '../format';
 import { colors, font, space, text } from '../theme';
 
@@ -65,7 +66,7 @@ function buildRequest(form) {
   const haText = form.betesmark_ha.trim().replace(',', '.');
   if (haText !== '') {
     if (NUMBER.test(haText)) betesmark = Number(haText);
-    else errors.betesmark_ha = 'Enter a number, for example 30 or 20,25.';
+    else errors.betesmark_ha = 'Ange ett tal, till exempel 30 eller 20,25.';
   }
 
   const djur = [];
@@ -73,7 +74,7 @@ function buildRequest(form) {
     const s = form[kod].trim();
     if (s === '') continue;
     if (!WHOLE.test(s)) {
-      errors[kod] = 'Enter a whole number, 0 or more.';
+      errors[kod] = 'Ange ett heltal, 0 eller mer.';
       continue;
     }
     const antal = Number(s);
@@ -82,7 +83,7 @@ function buildRequest(form) {
 
   let gard = null;
   if (form.registrerad) {
-    if (form.registrerad_datum.trim() === '') errors.registrerad_datum = 'Required when the farm is registered.';
+    if (form.registrerad_datum.trim() === '') errors.registrerad_datum = 'Krävs när gården är registrerad.';
     gard = {
       registrerad_datum: form.registrerad_datum.trim(),
       eko_fran: orNull(form.eko_fran),
@@ -112,8 +113,9 @@ function fieldErrors(detail, djur) {
     const loc = (d.loc ?? []).slice(1); // drop "body"
     let field = LOC_TO_FIELD[loc.slice(0, 2).join('.')];
     if (!field && loc[0] === 'djur' && typeof loc[1] === 'number') field = djur[loc[1]]?.djurslag;
-    if (field) errors[field] = errors[field] ? `${errors[field]} ${d.msg}` : d.msg;
-    else other.push(`${loc.join('.') || 'request'}: ${d.msg}`);
+    const msg = valideringstext(d);
+    if (field) errors[field] = errors[field] ? `${errors[field]} ${msg}` : msg;
+    else other.push(`${loc.join('.') || 'anrop'}: ${msg}`);
   }
   return { errors, other };
 }
@@ -156,23 +158,23 @@ export default function CalculatorScreen() {
 
   return (
     <View style={styles.screen}>
-      <Section title="Application">
+      <Section title="Ansökan">
         <Text style={text.body}>
-          Enter one application. The server decides; only numbers that can't be read are stopped here.
+          Fyll i en ansökan. Servern beslutar; här stoppas bara tal som inte går att läsa.
         </Text>
 
         <View style={styles.row}>
-          <Field label="Farm number" hint="gardsnummer" value={form.gardsnummer} onChangeText={set('gardsnummer')} error={errors.gardsnummer} />
+          <Field label="Gårdsnummer" hint="gardsnummer" value={form.gardsnummer} onChangeText={set('gardsnummer')} error={errors.gardsnummer} />
           <Field
-            label="Date received"
-            hint="inkommen_datum, YYYY-MM-DD"
+            label="Inkommen datum"
+            hint="inkommen_datum, ÅÅÅÅ-MM-DD"
             value={form.inkommen_datum}
             onChangeText={set('inkommen_datum')}
             error={errors.inkommen_datum}
             placeholder="2027-04-02"
           />
           <Field
-            label="Pasture (ha)"
+            label="Betesmark (ha)"
             hint="betesmark_ha"
             value={form.betesmark_ha}
             onChangeText={set('betesmark_ha')}
@@ -188,35 +190,35 @@ export default function CalculatorScreen() {
             trackColor={{ true: colors.primary, false: colors.gray030 }}
             thumbColor={colors.white}
             activeThumbColor={colors.white}
-            accessibilityLabel="Farm registered"
+            accessibilityLabel="Gården är registrerad"
           />
           <Text style={text.label}>
-            Farm registered {form.registrerad ? '(yes)' : '(no: sent as gard = null, R1)'}
+            Gården är registrerad {form.registrerad ? '(ja)' : '(nej: skickas som gard = null, R1)'}
           </Text>
         </View>
 
         {form.registrerad && (
           <View style={styles.row}>
             <Field
-              label="Registration date"
+              label="Registreringsdatum"
               hint="registrerad_datum"
               value={form.registrerad_datum}
               onChangeText={set('registrerad_datum')}
               error={errors.registrerad_datum}
               placeholder="2012-05-14"
             />
-            <Field label="Organic from" hint="eko_fran, optional" value={form.eko_fran} onChangeText={set('eko_fran')} error={errors.eko_fran} />
-            <Field label="Organic to" hint="eko_till, optional" value={form.eko_till} onChangeText={set('eko_till')} error={errors.eko_till} />
+            <Field label="Ekologisk från" hint="eko_fran, valfritt" value={form.eko_fran} onChangeText={set('eko_fran')} error={errors.eko_fran} />
+            <Field label="Ekologisk till" hint="eko_till, valfritt" value={form.eko_till} onChangeText={set('eko_till')} error={errors.eko_till} />
           </View>
         )}
 
-        <Text style={text.h3}>Animals</Text>
+        <Text style={text.h3}>Djur</Text>
         <View style={styles.row}>
           {DJURSLAG.map(({ kod, label, de }) => (
             <Field
               key={kod}
               label={label}
-              hint={`${kod}, ${String(de).replace('.', ',')} DE each`}
+              hint={`${kod}, ${String(de).replace('.', ',')} DE per djur`}
               value={form[kod]}
               onChangeText={set(kod)}
               error={errors[kod]}
@@ -226,18 +228,18 @@ export default function CalculatorScreen() {
         </View>
 
         <View style={styles.buttons}>
-          <Button title={state.status === 'loading' ? 'Calculating…' : 'Calculate'} variant="primary" onPress={calculate} disabled={state.status === 'loading'} />
-          <Button title="Fill worked example" onPress={() => reset(WORKED_EXAMPLE)} />
-          <Button title="Clear" onPress={() => reset(EMPTY)} />
+          <Button title={state.status === 'loading' ? 'Beräknar…' : 'Beräkna'} variant="primary" onPress={calculate} disabled={state.status === 'loading'} />
+          <Button title="Fyll i räkneexemplet" onPress={() => reset(WORKED_EXAMPLE)} />
+          <Button title="Rensa" onPress={() => reset(EMPTY)} />
         </View>
       </Section>
 
       {state.status === 'invalid' && (
-        <Banner kind="error" title="The server could not read the application (422)">
-          {state.other.length ? state.other.join('\n') : 'See the messages next to the fields.'}
+        <Banner kind="error" title="Servern kunde inte läsa ansökan (422)">
+          {state.other.length ? state.other.join('\n') : 'Se meddelandena vid fälten.'}
         </Banner>
       )}
-      {state.status === 'error' && <ErrorBox title="Calculation failed" error={state.error} onRetry={calculate} />}
+      {state.status === 'error' && <ErrorBox title="Beräkningen misslyckades" error={state.error} onRetry={calculate} />}
       {state.status === 'done' && <Result result={state.result} />}
     </View>
   );
@@ -245,17 +247,17 @@ export default function CalculatorScreen() {
 
 function Result({ result }) {
   return (
-    <Section title="Decision">
+    <Section title="Beslut">
       <View style={styles.resultHead}>
         <DecisionBadge beslut={result.beslut} large />
         <Text style={styles.amount}>{kr(result.belopp_kr)}</Text>
       </View>
       <Text style={text.body}>
-        Payout: {result.utbetalning ? `${kr(result.utbetalning.belopp_kr)} on ${date(result.utbetalning.utbetald_datum)}` : 'none'}
+        Utbetalning: {result.utbetalning ? `${kr(result.utbetalning.belopp_kr)} den ${date(result.utbetalning.utbetald_datum)}` : 'ingen'}
       </Text>
-      <Text style={text.h3}>Reasons</Text>
+      <Text style={text.h3}>Orsaker</Text>
       <ReasonList koder={result.koder} />
-      <Text style={text.h3}>Calculation</Text>
+      <Text style={text.h3}>Beräkning</Text>
       <TraceTable berakning={result.berakning} />
       <Text style={[text.small, styles.muted]}>
         ansokan_id {result.ansokan_id} · orsak "{result.orsak}"

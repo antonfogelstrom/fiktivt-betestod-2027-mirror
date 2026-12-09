@@ -5,7 +5,7 @@ import { colors, font, radius, space, text } from '../theme';
 
 export default function ReasonList({ koder }) {
   if (!koder || koder.length === 0) {
-    return <Text style={text.body}>No reason codes: the application met every rule.</Text>;
+    return <Text style={text.body}>Inga orsakskoder: ansökan uppfyllde alla regler.</Text>;
   }
   return (
     <View style={styles.list}>

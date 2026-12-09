@@ -28,7 +28,7 @@ export default function StatisticsScreen() {
   }, [load]);
 
   if (state.status === 'loading') return <ActivityIndicator color={colors.primary} />;
-  if (state.status === 'error') return <ErrorBox error={state.error} title="Could not load statistics" onRetry={load} />;
+  if (state.status === 'error') return <ErrorBox error={state.error} title="Kunde inte hämta statistik" onRetry={load} />;
 
   const s = state.data;
   const maxAntal = Math.max(0, ...s.per_beslut.map((b) => b.antal));
@@ -38,26 +38,26 @@ export default function StatisticsScreen() {
   return (
     <View style={styles.screen}>
       <View style={styles.figures}>
-        <Figure label="Applications" value={String(s.antal_ansokningar)} />
-        <Figure label="Payouts" value={String(s.antal_utbetalningar)} />
-        <Figure label="Total paid" value={kr(s.totalt_utbetalt_kr)} />
+        <Figure label="Ansökningar" value={String(s.antal_ansokningar)} />
+        <Figure label="Utbetalningar" value={String(s.antal_utbetalningar)} />
+        <Figure label="Totalt utbetalt" value={kr(s.totalt_utbetalt_kr)} />
       </View>
 
       <View style={styles.columns}>
-        <Section title="Decisions by count" style={styles.column}>
+        <Section title="Beslut efter antal" style={styles.column}>
           {s.per_beslut.map((b) => (
             <Bar key={b.beslut} label={b.beslut} value={b.antal} max={maxAntal} color={BAR_COLOR[b.beslut]} />
           ))}
         </Section>
-        <Section title="Decisions by amount" style={styles.column}>
+        <Section title="Beslut efter belopp" style={styles.column}>
           {s.per_beslut.map((b) => (
             <Bar key={b.beslut} label={b.beslut} value={b.belopp_kr} max={maxKr} display={kr(b.belopp_kr)} color={BAR_COLOR[b.beslut]} />
           ))}
         </Section>
       </View>
 
-      <Section title="Top reasons">
-        {s.per_orsak.length === 0 && <Text style={text.body}>No reason codes.</Text>}
+      <Section title="Vanligaste orsaker">
+        {s.per_orsak.length === 0 && <Text style={text.body}>Inga orsakskoder.</Text>}
         {s.per_orsak.map((o) => (
           <View key={o.kod} style={styles.reason}>
             <Bar label={o.kod} value={o.antal} max={maxOrsak} color={colors.blueDark} />
@@ -66,24 +66,24 @@ export default function StatisticsScreen() {
         ))}
       </Section>
 
-      <Section title="Counties">
+      <Section title="Län">
         <View style={[styles.tr, styles.th]}>
-          <Text style={[text.small, styles.cellName, styles.bold]}>County (län)</Text>
-          <Text style={[text.small, styles.cellNum, styles.bold]}>Applications</Text>
-          <Text style={[text.small, styles.cellNum, styles.bold]}>Approved</Text>
-          <Text style={[text.small, styles.cellKr, styles.bold]}>Paid</Text>
+          <Text style={[text.small, styles.cellName, styles.bold]}>Län</Text>
+          <Text style={[text.small, styles.cellNum, styles.bold]}>Ansökningar</Text>
+          <Text style={[text.small, styles.cellNum, styles.bold]}>Beviljade</Text>
+          <Text style={[text.small, styles.cellKr, styles.bold]}>Utbetalt</Text>
         </View>
         <View>
           {s.per_lan.map((l, i) => (
             <View key={l.lan ?? 'none'} style={[styles.tr, i % 2 === 1 && styles.striped]}>
-              <Text style={[text.body, styles.cellName]}>{l.lan ?? 'No county (farm not found)'}</Text>
+              <Text style={[text.body, styles.cellName]}>{l.lan ?? 'Inget län (gården hittades inte)'}</Text>
               <Text style={[text.body, styles.cellNum]}>{l.antal}</Text>
               <Text style={[text.body, styles.cellNum]}>{l.beviljade}</Text>
               <Text style={[text.body, styles.cellKr]}>{kr(l.belopp_kr)}</Text>
             </View>
           ))}
         </View>
-        <Text style={[text.small, styles.muted]}>Approved = BEVILJAD + DELVIS.</Text>
+        <Text style={[text.small, styles.muted]}>Beviljade = BEVILJAD + DELVIS.</Text>
       </Section>
     </View>
   );

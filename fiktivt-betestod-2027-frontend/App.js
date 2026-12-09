@@ -3,26 +3,32 @@
 // Everything is fictional.
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { API_URL, health, MOCK } from './src/api';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { API_URL, health } from './src/api';
 import Banner from './src/components/Banner';
 import Button from './src/components/Button';
+import Landscape from './src/components/Landscape';
+import Sun from './src/components/Sun';
 import CalculatorScreen from './src/screens/CalculatorScreen';
 import DecisionsScreen from './src/screens/DecisionsScreen';
 import StatisticsScreen from './src/screens/StatisticsScreen';
-import { colors, focusRing, font, space, text } from './src/theme';
+import { colors, focusRing, font, safeTop, space, text } from './src/theme';
 
 const TABS = [
-  { key: 'calculator', label: 'Calculator', Screen: CalculatorScreen, fetchesOnMount: false },
-  { key: 'decisions', label: 'Decisions', Screen: DecisionsScreen, fetchesOnMount: true },
-  { key: 'statistics', label: 'Statistics', Screen: StatisticsScreen, fetchesOnMount: true },
+  { key: 'calculator', label: 'Kalkylator', Screen: CalculatorScreen, fetchesOnMount: false },
+  { key: 'decisions', label: 'Beslut', Screen: DecisionsScreen, fetchesOnMount: true },
+  { key: 'statistics', label: 'Statistik', Screen: StatisticsScreen, fetchesOnMount: true },
 ];
+
+// Below this window width (phones) the tabs share one row, with tighter spacing.
+const NARROW = 600;
 
 // After this long without an answer we explain the free-tier cold start.
 const COLD_START_HINT_MS = 3000;
 
 export default function App() {
   const [tab, setTab] = useState('calculator');
+  const narrow = useWindowDimensions().width < NARROW;
   const [api, setApi] = useState({ status: 'loading', slow: false });
   // Bumped by Retry: remounts the screens that load data, so they fetch again (the calculator keeps its form).
   const [attempt, setAttempt] = useState(0);
@@ -45,12 +51,9 @@ export default function App() {
 
   return (
     <View style={styles.page}>
-      {/* Decorative backdrop: moon glow and three rolling hills */}
-      <View style={[styles.decor, styles.moonGlow]} />
-      <View style={[styles.decor, styles.moon]} />
-      <View style={[styles.decor, styles.hill, styles.hillFar]} />
-      <View style={[styles.decor, styles.hill, styles.hillMid]} />
-      <View style={[styles.decor, styles.hill, styles.hillNear]} />
+      {/* Decorative backdrop: an animated sun and farm landscape */}
+      <Sun />
+      <Landscape />
 
       <View style={styles.header}>
         <View style={[styles.inner, styles.headerRow]}>
@@ -62,14 +65,14 @@ export default function App() {
               <Text style={styles.headerTitle} accessibilityRole="header">
                 Fiktivt betesstöd
               </Text>
-              <Text style={styles.headerSubtitle}>Fictional grazing support</Text>
+              <Text style={styles.headerSubtitle}>Påhittat stöd för betesmark</Text>
             </View>
           </View>
           <View style={styles.badge}>
             <Text style={styles.badgeText}>2027</Text>
           </View>
         </View>
-        <View style={[styles.inner, styles.tabs]} accessibilityRole="tablist">
+        <View style={[styles.inner, styles.tabs, narrow && styles.tabsNarrow]} accessibilityRole="tablist">
           {TABS.map((t) => {
             const active = t.key === tab;
             return (
@@ -80,12 +83,15 @@ export default function App() {
                 onPress={() => setTab(t.key)}
                 style={({ hovered, focused }) => [
                   styles.tab,
+                  narrow && styles.tabNarrow,
                   active && styles.tabActive,
                   hovered && !active && styles.tabHover,
                   focused && focusRing,
                 ]}
               >
-                <Text style={[styles.tabText, active && styles.tabTextActive]}>{t.label}</Text>
+                <Text numberOfLines={1} style={[styles.tabText, narrow && styles.tabTextNarrow, active && styles.tabTextActive]}>
+                  {t.label}
+                </Text>
               </Pressable>
             );
           })}
@@ -105,9 +111,9 @@ export default function App() {
       </ScrollView>
 
       <View style={styles.footer}>
-        <Text style={styles.footerText}>Everything here is fictional: no real agency rules or data.</Text>
+        <Text style={styles.footerText}>Allt här är påhittat: inga riktiga myndighetsregler eller data.</Text>
         <Text style={styles.footerApi}>
-          API · {MOCK ? 'MOCK (EXPO_PUBLIC_API_MOCK=1, spec fixture data)' : API_URL}
+          API · {API_URL}
         </Text>
       </View>
       <StatusBar style="light" />
@@ -120,50 +126,24 @@ function ApiStatus({ api, onRetry }) {
   if (api.status === 'loading') {
     if (!api.slow) return null;
     return (
-      <Banner kind="warning" title="Waking up the API">
-        The API runs on a free tier and sleeps when idle. It can take about a minute to wake up; the page
-        fills in by itself when it answers.
+      <Banner kind="warning" title="API:et vaknar">
+        API:et körs på en gratisnivå och somnar när ingen använder det. Det kan ta ungefär en minut
+        att vakna; sidan fylls i av sig själv när det svarar.
       </Banner>
     );
   }
   return (
-    <Banner kind="error" title="API offline" action={<Button title="Retry" onPress={onRetry} compact />}>
-      {`Could not reach ${API_URL}. If it was asleep, wait a moment and retry.`}
+    <Banner kind="error" title="API:et svarar inte" action={<Button title="Försök igen" onPress={onRetry} compact />}>
+      {`Kunde inte nå ${API_URL}. Om det sov, vänta en stund och försök igen.`}
     </Banner>
   );
 }
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.page, overflow: 'hidden' },
-  decor: { position: 'absolute', pointerEvents: 'none' },
-  moonGlow: {
-    top: -120,
-    right: -80,
-    width: 420,
-    height: 420,
-    borderRadius: 210,
-    backgroundColor: colors.moonGlow,
-    opacity: 0.08,
-  },
-  moon: {
-    top: 150,
-    right: 70,
-    width: 90,
-    height: 90,
-    borderRadius: 45,
-    backgroundColor: colors.moon,
-    opacity: 0.85,
-    shadowColor: colors.moonGlow,
-    shadowOpacity: 0.6,
-    shadowRadius: 40,
-  },
-  hill: { width: 1800, height: 1800, borderRadius: 900 },
-  hillFar: { bottom: -1560, left: -900, backgroundColor: colors.hillFar },
-  hillMid: { bottom: -1640, right: -1000, backgroundColor: colors.hillMid },
-  hillNear: { bottom: -1720, left: -500, backgroundColor: colors.hillNear },
   inner: { width: '100%', maxWidth: 1110, alignSelf: 'center', paddingHorizontal: space.s110 },
   header: {
-    paddingTop: space.s105,
+    paddingTop: safeTop(space.s105), // background up to the edge, content below the camera
     borderBottomColor: colors.cardBorder,
     borderBottomWidth: 1,
     backgroundColor: colors.headerBg,
@@ -190,7 +170,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.s090,
   },
   badgeText: { color: colors.primaryText, fontWeight: font.bold, letterSpacing: 2 },
-  tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s060 },
+  tabs: { flexDirection: 'row', flexWrap: 'nowrap', gap: space.s060 },
   tab: {
     paddingVertical: space.s090,
     paddingHorizontal: space.s100,
@@ -198,6 +178,9 @@ const styles = StyleSheet.create({
     borderBottomColor: 'transparent',
     marginBottom: -1,
   },
+  // Phones: each tab gets its natural width plus an equal share of what's left, text centred.
+  tabsNarrow: { paddingLeft: space.s090, paddingRight: space.s090, gap: space.s050 },
+  tabNarrow: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0, paddingHorizontal: space.s060, alignItems: 'center' },
   tabHover: { backgroundColor: colors.rowHover },
   tabActive: { borderBottomColor: colors.tabActive },
   tabText: {
@@ -208,6 +191,7 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     color: colors.gray060,
   },
+  tabTextNarrow: { letterSpacing: 0.8, textAlign: 'center' },
   tabTextActive: { color: colors.primaryText },
   scroll: { flex: 1 },
   scrollContent: { paddingVertical: space.s110 },

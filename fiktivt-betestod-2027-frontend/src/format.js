@@ -27,5 +27,5 @@ export function date(s) {
 
 export function yesNo(b) {
   if (b === null || b === undefined) return '–';
-  return b ? 'Yes' : 'No';
+  return b ? 'Ja' : 'Nej';
 }

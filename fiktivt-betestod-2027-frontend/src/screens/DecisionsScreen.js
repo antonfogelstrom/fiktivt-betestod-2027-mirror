@@ -31,7 +31,7 @@ export default function DecisionsScreen() {
 
 function ChipRow({ label, values, value, onChange, scroll = false }) {
   const chips = [null, ...values].map((v) => (
-    <Chip key={v ?? 'all'} label={v ?? 'All'} selected={value === v} onPress={() => onChange(v)} />
+    <Chip key={v ?? 'all'} label={v ?? 'Alla'} selected={value === v} onPress={() => onChange(v)} />
   ));
   return (
     <View style={styles.chipGroup}>
@@ -82,23 +82,23 @@ function DecisionList({ onOpen }) {
 
   return (
     <View style={styles.screen}>
-      <Section title="Filters">
-        <ChipRow label="Decision" values={BESLUT} value={filters.beslut} onChange={setFilter('beslut')} />
-        <ChipRow label="County (län)" values={LAN} value={filters.lan} onChange={setFilter('lan')} scroll />
-        <ChipRow label="Reason" values={ORSAK_FILTER} value={filters.orsak} onChange={setFilter('orsak')} />
+      <Section title="Filter">
+        <ChipRow label="Beslut" values={BESLUT} value={filters.beslut} onChange={setFilter('beslut')} />
+        <ChipRow label="Län" values={LAN} value={filters.lan} onChange={setFilter('lan')} scroll />
+        <ChipRow label="Orsak" values={ORSAK_FILTER} value={filters.orsak} onChange={setFilter('orsak')} />
       </Section>
 
-      <Section title="Decisions">
+      <Section title="Beslut">
         {status === 'loading' ? (
           <ActivityIndicator color={colors.primary} />
         ) : (
           <Text style={text.body}>
-            Showing {page.items.length} of {page.total}
+            Visar {page.items.length} av {page.total}
           </Text>
         )}
 
         {status !== 'loading' && page.items.length === 0 && !error && (
-          <Text style={text.body}>No decisions match these filters.</Text>
+          <Text style={text.body}>Inga beslut matchar filtren.</Text>
         )}
 
         <View>
@@ -106,10 +106,10 @@ function DecisionList({ onOpen }) {
             page.items.map((row) => <Row key={row.ansokan_id} row={row} onPress={() => onOpen(row.ansokan_id)} />)}
         </View>
 
-        {error && <ErrorBox error={error.error} title="Could not load decisions" onRetry={() => load(error.offset)} />}
+        {error && <ErrorBox error={error.error} title="Kunde inte hämta beslut" onRetry={() => load(error.offset)} />}
 
         {status === 'more' && <ActivityIndicator color={colors.primary} />}
-        {status === 'done' && hasMore && <Button title="Load more" onPress={() => load(page.items.length)} />}
+        {status === 'done' && hasMore && <Button title="Visa fler" onPress={() => load(page.items.length)} />}
       </Section>
     </View>
   );
@@ -120,15 +120,15 @@ function Row({ row, onPress }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Open ${row.ansokan_id}`}
+      accessibilityLabel={`Öppna ${row.ansokan_id}`}
       onPress={onPress}
       style={({ hovered, focused }) => [styles.row, hovered && styles.rowHover, focused && focusRing]}
     >
       <View style={styles.rowMain}>
         <Text style={[text.body, styles.rowId]}>{row.ansokan_id}</Text>
-        <Text style={text.body}>{row.namn ?? 'Unknown applicant'}</Text>
+        <Text style={text.body}>{row.namn ?? 'Okänd sökande'}</Text>
         <Text style={[text.small, styles.muted]}>
-          {row.lan ?? 'No county'} · {row.gardsnummer}
+          {row.lan ?? 'Inget län'} · {row.gardsnummer}
         </Text>
       </View>
       <View style={styles.rowSide}>
@@ -158,9 +158,9 @@ function Detail({ id, onBack }) {
 
   return (
     <View style={styles.screen}>
-      <Button title="← Back" onPress={onBack} />
+      <Button title="← Tillbaka" onPress={onBack} />
       {state.status === 'loading' && <ActivityIndicator color={colors.primary} />}
-      {state.status === 'error' && <ErrorBox error={state.error} title={`Could not load ${id}`} onRetry={load} />}
+      {state.status === 'error' && <ErrorBox error={state.error} title={`Kunde inte hämta ${id}`} onRetry={load} />}
       {state.status === 'done' && <DetailBody data={state.data} />}
     </View>
   );
@@ -170,53 +170,53 @@ function DetailBody({ data }) {
   const { ansokan, gard, sokande, djur, beslut, utbetalning, berakning } = data;
   return (
     <>
-      <Section title={`Application ${ansokan.ansokan_id}`}>
+      <Section title={`Ansökan ${ansokan.ansokan_id}`}>
         <View style={styles.resultHead}>
           <DecisionBadge beslut={beslut.beslut} large />
           <Text style={styles.amount}>{kr(beslut.belopp_kr)}</Text>
         </View>
         <Text style={text.body}>
-          Payout: {utbetalning ? `${kr(utbetalning.belopp_kr)} on ${date(utbetalning.utbetald_datum)}` : 'none'}
+          Utbetalning: {utbetalning ? `${kr(utbetalning.belopp_kr)} den ${date(utbetalning.utbetald_datum)}` : 'ingen'}
         </Text>
         <KeyValueTable
           rows={[
-            ['Farm number', ansokan.gardsnummer],
-            ['Date received', date(ansokan.inkommen_datum)],
-            ['Pasture', ha(ansokan.betesmark_ha)],
+            ['Gårdsnummer', ansokan.gardsnummer],
+            ['Inkommen datum', date(ansokan.inkommen_datum)],
+            ['Betesmark', ha(ansokan.betesmark_ha)],
           ]}
         />
       </Section>
 
-      <Section title="Applicant and farm">
+      <Section title="Sökande och gård">
         {sokande || gard ? (
           <KeyValueTable
             rows={[
-              ['Applicant', sokande ? `${sokande.namn} (${sokande.sokande_id})` : '–'],
-              ['Applicant county', sokande?.lan ?? '–'],
-              ['Farm county', gard?.lan ?? '–'],
-              ['Registered', date(gard?.registrerad_datum)],
-              ['Organic from', date(gard?.eko_fran)],
-              ['Organic to', date(gard?.eko_till)],
+              ['Sökande', sokande ? `${sokande.namn} (${sokande.sokande_id})` : '–'],
+              ['Sökandens län', sokande?.lan ?? '–'],
+              ['Gårdens län', gard?.lan ?? '–'],
+              ['Registrerad', date(gard?.registrerad_datum)],
+              ['Ekologisk från', date(gard?.eko_fran)],
+              ['Ekologisk till', date(gard?.eko_till)],
             ]}
           />
         ) : (
-          <Text style={text.body}>The farm number is not registered, so there is no farm or applicant (R1).</Text>
+          <Text style={text.body}>Gårdsnumret är inte registrerat, så det finns ingen gård eller sökande (R1).</Text>
         )}
       </Section>
 
-      <Section title="Animals">
+      <Section title="Djur">
         {djur.length ? (
           <KeyValueTable rows={djur.map((d) => [`${djurLabel(d.djurslag)} (${d.djurslag})`, String(d.antal)])} />
         ) : (
-          <Text style={text.body}>No animals.</Text>
+          <Text style={text.body}>Inga djur.</Text>
         )}
       </Section>
 
-      <Section title="Reasons">
+      <Section title="Orsaker">
         <ReasonList koder={beslut.koder} />
       </Section>
 
-      <Section title="Calculation">
+      <Section title="Beräkning">
         <TraceTable berakning={berakning} />
       </Section>
     </>

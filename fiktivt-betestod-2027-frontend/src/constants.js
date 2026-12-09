@@ -1,4 +1,4 @@
-// Domain values stay Swedish; UI labels are English (CLAUDE.md).
+// Domain values and UI labels are Swedish.
 
 // The 21 counties, spelled and ordered as in docs/data-model.md.
 export const LAN = [
@@ -29,9 +29,9 @@ export const BESLUT = ['BEVILJAD', 'DELVIS', 'AVSLAG'];
 
 // `djurslag` with livestock units per animal (docs/rules.md, D-05).
 export const DJURSLAG = [
-  { kod: 'NOT_OVER_6M', label: 'Cattle over 6 months', de: 1.0 },
-  { kod: 'NOT_UNDER_6M', label: 'Cattle under 6 months', de: 0.4 },
-  { kod: 'FAR_GET', label: 'Sheep and goats', de: 0.15 },
+  { kod: 'NOT_OVER_6M', label: 'Nötkreatur över 6 månader', de: 1.0 },
+  { kod: 'NOT_UNDER_6M', label: 'Nötkreatur under 6 månader', de: 0.4 },
+  { kod: 'FAR_GET', label: 'Får och getter', de: 0.15 },
 ];
 
 export function djurLabel(kod) {
