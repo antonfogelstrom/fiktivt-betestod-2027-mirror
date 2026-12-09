@@ -5,11 +5,20 @@ Everything here is fictional: names, farm numbers and amounts are made up.
 Deterministic: all randomness comes from random.Random(2027), so running this
 twice gives byte-identical CSVs. Writes the six tables from docs/data-model.md
 to data/ at the repo root (UTF-8, comma-separated, header row, ISO dates,
-empty field = NULL). beslut and utbetalning are header-only until the engine
-has run (D-12).
+empty field = NULL). beslut and utbetalning are header-only: they are
+calculated later (D-12).
 
-Most applications are "normal". The edge cases in add_edge_cases() each
-exercise one rule or decision (R1-R9, D-nn) and are tagged in comments.
+Volume: 400 sokande, 550 gard, 600 ansokan.
+  - Every farm has one primary application (550). The other 50 are
+    30 duplicates for an existing farm and 20 with a malformed farm number.
+  - About 85% (510) of applications are correct and reach different outcomes
+    under docs/rules.md: normal ones plus rule-boundary cases.
+  - About 15% (90) carry deliberate quality problems, counted in PROBLEMS.
+  - 8 applicants have several farms that together would pass the R6 cap.
+
+The script prints how many of each problem it created, counted from the
+CSVs it just wrote (count_problems), and tests/test_data.py checks that
+they match PROBLEMS.
 
 Usage (from fiktivt-betestod-2027-backend/):
     uv run python scripts/generate_data.py
@@ -19,15 +28,39 @@ from __future__ import annotations
 
 import csv
 import random
+import re
+from collections import Counter, defaultdict
 from datetime import date, timedelta
+from fractions import Fraction
 from pathlib import Path
 
 SEED = 2027
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = REPO_ROOT / "data"
 
+N_SOKANDE = 400
+N_GARD = 550
+N_ANSOKAN = 600
+
+# Deliberate quality problems (the brief), as counted by count_problems().
+PROBLEMS = {
+    "duplicate applications for one farm (R7)": 30,
+    "malformed farm number (R1, D-01)": 20,
+    "late, 16 April-10 May (R2, D-03)": 8,
+    "late, after 10 May (R2)": 4,
+    "fewer than 5 DE (R3)": 8,
+    "low animal density, under 0.2 DE/ha (R5)": 8,
+    "missing betesmark_ha (D-14)": 3,
+    "missing inkommen_datum (D-14)": 3,
+    "negative betesmark_ha (D-14)": 3,
+    "zero animals (D-14)": 3,
+}
+N_CAP_APPLICANTS = 8  # applicants whose farms together would pass 80,000 kr (R6)
+N_CORRECT = N_ANSOKAN - sum(PROBLEMS.values())  # 510 = 85%
+
 # DE per animal (rules.md, D-05)
 DE = {"NOT_OVER_6M": 1.0, "NOT_UNDER_6M": 0.4, "FAR_GET": 0.15}
+DE_EXACT = {"NOT_OVER_6M": Fraction(1), "NOT_UNDER_6M": Fraction(2, 5), "FAR_GET": Fraction(3, 20)}
 
 HEADERS = {
     "sokande": ["sokande_id", "namn", "lan"],
@@ -61,9 +94,55 @@ EFTERNAMN = [
     "Tallroth", "Vallgren", "Videbäck", "Åkerlund",
 ]
 
-N_APPLICANTS = 130  # normal applicants; edge cases add their own
-STANDARD_HERD = [("NOT_OVER_6M", 25)]  # 25 DE: enough for up to 125 ha (R3, R5)
-BIG_HERD = [("NOT_OVER_6M", 40)]  # 40 DE: dense enough for 140 ha (R5)
+STANDARD_HERD = [("NOT_OVER_6M", 25)]  # 25 DE: dense enough up to 125 ha
+BIG_HERD = [("NOT_OVER_6M", 40)]  # 40 DE: dense enough up to 200 ha
+D = date
+
+# Correct applications at rule boundaries: valid data, different outcomes.
+# (registrerad, eko_fran, eko_till, inkommen, ha, djur)
+BOUNDARY_CASES = [
+    (D(2012, 5, 14), None, None, D(2027, 4, 2), 30, [("NOT_OVER_6M", 20), ("FAR_GET", 10)]),  # worked example
+    (None, None, None, None, 50, BIG_HERD),            # R4 / D-06 tier boundary
+    (None, None, None, None, 50.1, BIG_HERD),          # R4: 0.1 ha at 600 kr
+    (None, None, None, None, 75, BIG_HERD),            # R4: second tier
+    (None, None, None, None, 100, BIG_HERD),           # R4: top of second tier (single farm, capped)
+    (None, None, None, None, 140, BIG_HERD),           # R4: nothing above 100 ha (single farm, capped)
+    (None, D(2027, 3, 1), None, None, 20, STANDARD_HERD),            # R8 / D-10: organic
+    (None, D(2027, 3, 2), None, None, 20, STANDARD_HERD),            # R8: starts too late
+    (None, D(2020, 1, 1), D(2027, 4, 15), None, 20, STANDARD_HERD),  # R8: organic
+    (None, D(2020, 1, 1), D(2027, 4, 14), None, 20, STANDARD_HERD),  # R8: ends too early
+    (D(2026, 12, 31), None, None, None, 20, STANDARD_HERD),          # R1 / D-02: accepted
+    (D(2027, 1, 1), None, None, None, 20, STANDARD_HERD),            # R1 / D-02: registered too late
+    (None, None, None, D(2027, 2, 28), 20, STANDARD_HERD),           # R2 / D-04: before the window
+    (None, None, None, D(2027, 3, 1), 20, STANDARD_HERD),            # R2: first day
+    (None, None, None, D(2027, 4, 15), 20, STANDARD_HERD),           # R2: last full day
+    (None, None, None, None, 20, [("NOT_UNDER_6M", 8), ("FAR_GET", 12)]),  # R3: exactly 5.0 DE
+    (None, None, None, None, 25, [("NOT_OVER_6M", 5)]),              # R5: exactly 0.2 DE/ha
+    (None, None, None, None, 0.4, STANDARD_HERD),      # R9: 480 kr
+    (None, None, None, None, 0.42, STANDARD_HERD),     # R9: 504 kr
+    (None, None, None, None, 0.5, STANDARD_HERD),      # R9: 600 kr
+    (None, None, None, None, 25, [("NOT_UNDER_6M", 15)]),  # D-05: young cattle only
+]
+
+# Problem farms: one application each, owned by its own applicant.
+PROBLEM_FARMS = (["late"] * PROBLEMS["late, 16 April-10 May (R2, D-03)"]
+                 + ["very_late"] * PROBLEMS["late, after 10 May (R2)"]
+                 + ["under_5_de"] * PROBLEMS["fewer than 5 DE (R3)"]
+                 + ["low_density"] * PROBLEMS["low animal density, under 0.2 DE/ha (R5)"]
+                 + ["missing_ha"] * PROBLEMS["missing betesmark_ha (D-14)"]
+                 + ["missing_date"] * PROBLEMS["missing inkommen_datum (D-14)"]
+                 + ["negative_ha"] * PROBLEMS["negative betesmark_ha (D-14)"]
+                 + ["zero_animals"] * PROBLEMS["zero animals (D-14)"])
+CAP_FARMS_PER_APPLICANT = [3, 3, 3, 2, 2, 2, 2, 2]  # 19 farms, 8 applicants
+MALFORMED = [  # typos of a real farm number
+    lambda nr: nr[:-1],                    # FG-1234
+    lambda nr: nr.lower(),                 # fg-12345
+    lambda nr: nr.replace("-", ""),        # FG12345
+    lambda nr: nr[:5] + "A" + nr[6:],      # FG-12A45
+    lambda nr: nr + "7",                   # FG-123457
+    lambda nr: nr.replace("-", " "),       # FG 12345
+]
+NORMAL_AREA_BUDGET_HA = 55  # per applicant: stays under 80,000 kr even if organic
 
 
 def fmt_ha(ha: float | None) -> str:
@@ -86,164 +165,147 @@ class Generator:
 
     # --- builders ---------------------------------------------------------
 
-    def applicant(self, lan: str | None = None) -> dict:
+    def applicant(self) -> dict:
         s = {
             "sokande_id": f"S-{len(self.sokande) + 1:04d}",
             "namn": f"{self.rng.choice(FORNAMN)} {self.rng.choice(EFTERNAMN)}",
-            "lan": lan or self.rng.choices(list(LAN_WEIGHTS), weights=list(LAN_WEIGHTS.values()))[0],
+            "lan": self.rng.choices(list(LAN_WEIGHTS), weights=list(LAN_WEIGHTS.values()))[0],
         }
         self.sokande.append(s)
         return s
 
-    def farm(
-        self,
-        sokande: dict,
-        registrerad: date | None = None,
-        eko_fran: date | None = None,
-        eko_till: date | None = None,
-    ) -> str:
+    def farm(self, sokande: dict, registrerad: date | None = None,
+             eko_fran: date | None = None, eko_till: date | None = None) -> str:
         while True:
             nr = f"FG-{self.rng.randint(10000, 99999)}"  # D-01 format
             if nr not in self.used_gardsnummer:
                 break
         self.used_gardsnummer.add(nr)
-        if registrerad is None:
-            registrerad = date(1990, 1, 1) + timedelta(days=self.rng.randint(0, 13117))  # up to 2025-11-30
         self.gard.append({
             "gardsnummer": nr,
             "sokande_id": sokande["sokande_id"],
             # Most farms are in the applicant's own county.
             "lan": sokande["lan"] if self.rng.random() < 0.9 else self.rng.choice(list(LAN_WEIGHTS)),
-            "registrerad_datum": registrerad,
+            "registrerad_datum": registrerad or date(1990, 1, 1) + timedelta(days=self.rng.randint(0, 13117)),
             "eko_fran": eko_fran,
             "eko_till": eko_till,
         })
         return nr
 
-    def application(
-        self,
-        gardsnummer: str,
-        inkommen: date | None,
-        ha: float | None,
-        djur: list[tuple[str, int]],
-    ) -> None:
-        self.ansokan.append({
-            "gardsnummer": gardsnummer,
-            "inkommen_datum": inkommen,
-            "betesmark_ha": ha,
-            "djur": djur,
-        })
+    def application(self, gardsnummer: str, inkommen: date | None, ha: float | None,
+                    djur: list[tuple[str, int]]) -> dict:
+        a = {"gardsnummer": gardsnummer, "inkommen_datum": inkommen, "betesmark_ha": ha, "djur": djur}
+        self.ansokan.append(a)
+        return a
 
-    # --- normal data ------------------------------------------------------
+    # --- random values ----------------------------------------------------
 
-    def normal_date(self) -> date:
+    def window_date(self) -> date:
         return date(2027, 3, 1) + timedelta(days=self.rng.randint(0, 45))  # 1 Mar-15 Apr (R2)
 
-    def normal_animals(self, ha: float) -> list[tuple[str, int]]:
+    def area(self, low: float, high: float) -> float:
+        return round(self.rng.uniform(low, high), 1)
+
+    def animals(self, ha: float) -> list[tuple[str, int]]:
+        """At least 5 DE and at least 0.2 DE/ha (R3, R5)."""
         ranges = {"NOT_OVER_6M": (3, 60), "NOT_UNDER_6M": (2, 40), "FAR_GET": (5, 120)}
         while True:
             kinds = sorted(self.rng.sample(list(DE), self.rng.randint(1, 3)), key=list(DE).index)
             rows = [(k, self.rng.randint(*ranges[k])) for k in kinds]
-            de = sum(DE[k] * n for k, n in rows)
-            if de >= 5 and de / ha >= 0.2:  # R3, R5 satisfied
+            de = sum(DE_EXACT[k] * n for k, n in rows)
+            if de >= 5 and de >= Fraction(1, 5) * Fraction(str(ha)):
                 return rows
 
-    def add_normal(self) -> None:
-        for _ in range(N_APPLICANTS):
+    def organic(self) -> tuple[date | None, date | None]:
+        if self.rng.random() >= 0.2:
+            return None, None
+        fran = date(2015, 1, 1) + timedelta(days=self.rng.randint(0, 4000))
+        till = date(2026, 1, 1) + timedelta(days=self.rng.randint(0, 300)) if self.rng.random() < 0.15 else None
+        return fran, till
+
+    # --- the data set -----------------------------------------------------
+
+    def build(self) -> None:
+        n_normal_applicants = N_SOKANDE - len(BOUNDARY_CASES) - len(PROBLEM_FARMS) - N_CAP_APPLICANTS
+        n_normal_farms = (N_GARD - len(BOUNDARY_CASES) - len(PROBLEM_FARMS) - sum(CAP_FARMS_PER_APPLICANT))
+        farms_per = [1] * n_normal_applicants
+        for _ in range(n_normal_farms - n_normal_applicants):  # spread the extra farms, at most 3 each
+            i = self.rng.choice([i for i, n in enumerate(farms_per) if n < 3])
+            farms_per[i] += 1
+
+        roles = ([("normal", n) for n in farms_per] + [("boundary", c) for c in BOUNDARY_CASES]
+                 + [("problem", p) for p in PROBLEM_FARMS] + [("cap", n) for n in CAP_FARMS_PER_APPLICANT])
+        self.rng.shuffle(roles)  # mixed order of sokande_id
+
+        normal_apps = []
+        for role, spec in roles:
             s = self.applicant()
-            for _ in range(2 if self.rng.random() < 0.25 else 1):
-                eko_fran = eko_till = None
-                if self.rng.random() < 0.2:  # organic farm (R8)
-                    eko_fran = date(2015, 1, 1) + timedelta(days=self.rng.randint(0, 4000))
-                    if self.rng.random() < 0.15:  # certification already ended
-                        eko_till = date(2026, 1, 1) + timedelta(days=self.rng.randint(0, 300))
-                nr = self.farm(s, eko_fran=eko_fran, eko_till=eko_till)
-                if self.rng.random() < 0.95:  # a few farms don't apply this year
-                    ha = round(self.rng.uniform(3, 95), 1)
-                    self.application(nr, self.normal_date(), ha, self.normal_animals(ha))
+            if role == "normal":
+                max_ha = NORMAL_AREA_BUDGET_HA / spec
+                for _ in range(spec):
+                    nr = self.farm(s, None, *self.organic())
+                    ha = self.area(3, max_ha)
+                    normal_apps.append(self.application(nr, self.window_date(), ha, self.animals(ha)))
+            elif role == "boundary":
+                registrerad, eko_fran, eko_till, inkommen, ha, djur = spec
+                nr = self.farm(s, registrerad, eko_fran, eko_till)
+                self.application(nr, inkommen or self.window_date(), ha, djur)
+            elif role == "cap":  # each farm under 80,000 kr alone, together over (R6, D-08)
+                for _ in range(spec):
+                    nr = self.farm(s)
+                    ha = self.area(45, 70)
+                    self.application(nr, self.window_date(), ha, [("NOT_OVER_6M", self.rng.randint(20, 40))])
+            else:
+                self.problem_farm(s, spec)
 
-    # --- edge cases -------------------------------------------------------
+        # R7 / D-09: duplicates for 30 normal farms, half on the same date
+        n_dup = PROBLEMS["duplicate applications for one farm (R7)"]
+        for i, orig in enumerate(self.rng.sample(normal_apps, n_dup)):
+            if i % 2 == 0:
+                inkommen = orig["inkommen_datum"]
+            else:
+                while (inkommen := self.window_date()) == orig["inkommen_datum"]:
+                    pass
+            ha = max(3.0, round(orig["betesmark_ha"] + self.rng.uniform(-2, 2), 1))
+            self.application(orig["gardsnummer"], inkommen, ha, self.animals(ha))
 
-    def edge_farm(self, **kwargs) -> str:
-        return self.farm(self.applicant(), **kwargs)
+        # R1 / D-01: malformed farm numbers, typos of real ones
+        for i in range(PROBLEMS["malformed farm number (R1, D-01)"]):
+            bad = MALFORMED[i % len(MALFORMED)](self.rng.choice(self.gard)["gardsnummer"])
+            ha = self.area(3, 40)
+            self.application(bad, self.window_date(), ha, self.animals(ha))
 
-    def add_edge_cases(self) -> None:
-        d = date
-
-        # Worked example (rules.md): 30 ha, 20 + 10 x 0.15 = 21.5 DE, 2 April -> 36,000 kr
-        self.application(self.edge_farm(registrerad=d(2012, 5, 14)), d(2027, 4, 2), 30,
-                         [("NOT_OVER_6M", 20), ("FAR_GET", 10)])
-
-        # R1 / D-01: malformed farm numbers (not in gard)
-        for bad in ["FG-1234", "FG-123456", "fg-12345", "FG12345", "FG-12A45"]:
-            self.application(bad, self.normal_date(), 20, STANDARD_HERD)
-        # R1 / D-01: valid format but unknown farm
-        self.application("FG-00001", self.normal_date(), 20, STANDARD_HERD)
-
-        # R1 / D-02: registered on 31 Dec 2026 (OK) and 1 Jan 2027 (too late)
-        for reg in [d(2026, 12, 31), d(2027, 1, 1)]:
-            self.application(self.edge_farm(registrerad=reg), self.normal_date(), 20, STANDARD_HERD)
-
-        # R2 / D-03 / D-04: window boundaries and late working days
-        # (6 May = Ascension Day, 10 May = last accepted day, 16 days = -16%)
-        for inkommen in [d(2027, 2, 28), d(2027, 3, 1), d(2027, 4, 15), d(2027, 4, 16),
-                         d(2027, 5, 6), d(2027, 5, 7), d(2027, 5, 10), d(2027, 5, 11)]:
-            self.application(self.edge_farm(), inkommen, 20, STANDARD_HERD)
-
-        # R3: 4.9 DE (rejected), exactly 5.0 DE (accepted)
-        self.application(self.edge_farm(), self.normal_date(), 20, [("NOT_OVER_6M", 4), ("FAR_GET", 6)])
-        # 8 x 0.4 + 12 x 0.15 = 5.0 exactly (also a float-rounding trap: use Decimal or round)
-        self.application(self.edge_farm(), self.normal_date(), 20, [("NOT_UNDER_6M", 8), ("FAR_GET", 12)])
-        # R3 / D-14: zero animals
-        self.application(self.edge_farm(), self.normal_date(), 20, [("NOT_OVER_6M", 0)])
-        # Only young cattle (D-05): 15 x 0.4 = 6 DE
-        self.application(self.edge_farm(), self.normal_date(), 25, [("NOT_UNDER_6M", 15)])
-
-        # R4 / D-06: tier boundaries and above 100 ha
-        for ha in [50, 50.1, 100, 140]:
-            self.application(self.edge_farm(), self.normal_date(), ha, BIG_HERD)
-
-        # R5 / D-07: 60 ha with 6 DE -> eligible area 30 ha
-        self.application(self.edge_farm(), self.normal_date(), 60, [("NOT_OVER_6M", 6)])
-        # R5 exactly at 0.2 DE/ha: 25 ha, 5 DE
-        self.application(self.edge_farm(), self.normal_date(), 25, [("NOT_OVER_6M", 5)])
-
-        # R6 / D-08: one applicant, three farms at 70 ha (72,000 kr each) -> cap 80,000
-        s = self.applicant()
-        for inkommen in [d(2027, 3, 5), d(2027, 3, 20), d(2027, 4, 10)]:
-            self.application(self.farm(s), inkommen, 70, BIG_HERD)
-        # R6 / D-08: tie on inkommen_datum -> ordered by ansokan_id
-        s = self.applicant()
-        for _ in range(2):
-            self.application(self.farm(s), d(2027, 3, 15), 70, BIG_HERD)
-
-        # R7 / D-09: two applications for one farm, different dates (latest counts)
-        nr = self.edge_farm()
-        self.application(nr, d(2027, 3, 10), 20, STANDARD_HERD)
-        self.application(nr, d(2027, 4, 1), 22, STANDARD_HERD)
-        # R7 / D-09: same date (highest ansokan_id counts)
-        nr = self.edge_farm()
-        self.application(nr, d(2027, 3, 25), 20, STANDARD_HERD)
-        self.application(nr, d(2027, 3, 25), 24, STANDARD_HERD)
-
-        # R8 / D-10: organic boundaries
-        for fran, till in [(d(2027, 3, 1), None),            # organic
-                           (d(2027, 3, 2), None),            # starts too late
-                           (d(2020, 1, 1), d(2027, 4, 15)),  # organic
-                           (d(2020, 1, 1), d(2027, 4, 14))]: # ends too early
-            self.application(self.edge_farm(eko_fran=fran, eko_till=till), self.normal_date(), 20, STANDARD_HERD)
-
-        # R2 + R8 combined: organic and 5 working days late (DELVIS, D-15)
-        self.application(self.edge_farm(eko_fran=d(2019, 6, 1)), d(2027, 4, 22), 40, STANDARD_HERD)
-
-        # R9 / D-11: tiny areas around the 500 kr minimum (480, 504, 600 kr)
-        for ha in [0.4, 0.42, 0.5]:
-            self.application(self.edge_farm(), self.normal_date(), ha, STANDARD_HERD)
-
-        # D-14: invalid data
-        self.application(self.edge_farm(), self.normal_date(), -5, STANDARD_HERD)  # negative area
-        self.application(self.edge_farm(), self.normal_date(), None, STANDARD_HERD)  # missing area
-        self.application(self.edge_farm(), None, 20, STANDARD_HERD)  # missing date
+    def problem_farm(self, s: dict, kind: str) -> None:
+        nr = self.farm(s)
+        ha = self.area(5, 40)
+        inkommen = self.window_date()
+        djur = self.animals(ha)
+        if kind == "late":  # R2 / D-03, including 16 April, 6 May (holiday) and 10 May
+            fixed = [date(2027, 4, 16), date(2027, 5, 6), date(2027, 5, 10)]
+            n = sum(1 for a in self.ansokan if a.get("kind") == "late")
+            inkommen = fixed[n] if n < len(fixed) else date(2027, 4, 16) + timedelta(days=self.rng.randint(0, 24))
+        elif kind == "very_late":  # R2: after 10 May, including 11 May
+            n = sum(1 for a in self.ansokan if a.get("kind") == "very_late")
+            inkommen = date(2027, 5, 11) if n == 0 else date(2027, 5, 12) + timedelta(days=self.rng.randint(0, 34))
+        elif kind == "under_5_de":  # R3: 1-4.95 DE
+            ha = self.area(3, 20)
+            while True:
+                djur = [(k, n) for k, n in [("NOT_OVER_6M", self.rng.randint(0, 4)),
+                                            ("FAR_GET", self.rng.randint(0, 6))] if n]
+                if 1 <= sum(DE_EXACT[k] * n for k, n in djur) < 5:
+                    break
+        elif kind == "low_density":  # R5: at least 5 DE but under 0.2 DE/ha
+            ha = self.area(40, 55)
+            djur = [("NOT_OVER_6M", self.rng.randint(5, 7))]
+        elif kind == "missing_ha":
+            ha = None
+        elif kind == "missing_date":
+            inkommen = None
+        elif kind == "negative_ha":
+            ha = -self.area(1, 40)
+        elif kind == "zero_animals":
+            djur = [("NOT_OVER_6M", 0)]
+        self.application(nr, inkommen, ha, djur)["kind"] = kind
 
     # --- output -----------------------------------------------------------
 
@@ -267,11 +329,71 @@ class Generator:
         }
 
 
+# --- Counting the problems from the CSVs (also used by the tests) -----------
+
+
+def read(table: str, data_dir: Path = DATA_DIR) -> list[dict]:
+    with open(data_dir / f"{table}.csv", encoding="utf-8", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def count_problems(data_dir: Path = DATA_DIR) -> dict[str, int]:
+    """Count each deliberate problem in the written CSVs, plus correct applications."""
+    gard = {g["gardsnummer"]: g for g in read("gard", data_dir)}
+    ansokan = read("ansokan", data_dir)
+    de: dict[str, Fraction] = defaultdict(Fraction)
+    for d in read("djur", data_dir):
+        de[d["ansokan_id"]] += DE_EXACT[d["djurslag"]] * int(d["antal"])
+
+    flagged: dict[str, set[str]] = {k: set() for k in PROBLEMS}
+    for a in ansokan:
+        aid, ha, inkommen = a["ansokan_id"], a["betesmark_ha"], a["inkommen_datum"]
+        if not re.fullmatch(r"FG-\d{5}", a["gardsnummer"]):
+            flagged["malformed farm number (R1, D-01)"].add(aid)
+        if not ha:
+            flagged["missing betesmark_ha (D-14)"].add(aid)
+        elif Fraction(ha) < 0:
+            flagged["negative betesmark_ha (D-14)"].add(aid)
+        if not inkommen:
+            flagged["missing inkommen_datum (D-14)"].add(aid)
+        elif "2027-04-15" < inkommen <= "2027-05-10":
+            flagged["late, 16 April-10 May (R2, D-03)"].add(aid)
+        elif inkommen > "2027-05-10":
+            flagged["late, after 10 May (R2)"].add(aid)
+        if de[aid] == 0:
+            flagged["zero animals (D-14)"].add(aid)
+        elif de[aid] < 5:
+            flagged["fewer than 5 DE (R3)"].add(aid)
+        elif ha and Fraction(ha) > 0 and de[aid] / Fraction(ha) < Fraction(1, 5):
+            flagged["low animal density, under 0.2 DE/ha (R5)"].add(aid)
+
+    per_farm = Counter(a["gardsnummer"] for a in ansokan if a["gardsnummer"] in gard)
+    counts = {k: len(v) for k, v in flagged.items()}
+    counts["duplicate applications for one farm (R7)"] = sum(n - 1 for n in per_farm.values())
+
+    single = [ids for k, ids in flagged.items() if k != "duplicate applications for one farm (R7)"]
+    union = set().union(*single)
+    counts["(overlapping problems)"] = sum(len(s) for s in single) - len(union)  # 0 = each problem alone
+    counts["correct applications"] = (len(ansokan) - len(union)
+                                      - counts["duplicate applications for one farm (R7)"])
+
+    # R6: applicants with several farms; cap applicants have 45-70 ha per farm and over 80 ha in total
+    ha_per_farm = {}
+    for a in ansokan:
+        if a["gardsnummer"] in gard and a["betesmark_ha"]:
+            ha_per_farm[a["gardsnummer"]] = max(ha_per_farm.get(a["gardsnummer"], 0), float(a["betesmark_ha"]))
+    farms_of: dict[str, list[float]] = defaultdict(list)
+    for nr, ha in ha_per_farm.items():
+        farms_of[gard[nr]["sokande_id"]].append(ha)
+    counts["applicants whose farms together pass the cap (R6)"] = sum(
+        1 for has in farms_of.values() if len(has) > 1 and sum(has) > 80 and max(has) <= 70)
+    return counts
+
+
 def generate(out_dir: Path = DATA_DIR, seed: int = SEED) -> dict[str, int]:
     """Write the six CSVs to out_dir; return row counts per table."""
     g = Generator(seed)
-    g.add_normal()
-    g.add_edge_cases()
+    g.build()
     tables = g.finish()
     out_dir.mkdir(parents=True, exist_ok=True)
     for name, rows in tables.items():
@@ -283,5 +405,9 @@ def generate(out_dir: Path = DATA_DIR, seed: int = SEED) -> dict[str, int]:
 
 
 if __name__ == "__main__":
+    print("Rows per table:")
     for table, n in generate().items():
-        print(f"{table}: {n} rows")
+        print(f"  {table}: {n}")
+    print("Deliberate quality problems:")
+    for problem, n in count_problems().items():
+        print(f"  {problem}: {n}")

@@ -10,7 +10,10 @@ from pathlib import Path
 
 import pytest
 
-from scripts.generate_data import DATA_DIR, DE, HEADERS, generate
+from scripts.generate_data import (
+    DATA_DIR, DE, HEADERS, N_ANSOKAN, N_CAP_APPLICANTS, N_CORRECT, N_GARD, N_SOKANDE, PROBLEMS, count_problems,
+    generate,
+)
 
 SCHEMA = Path(__file__).resolve().parents[1] / "db" / "schema.sql"
 
@@ -70,8 +73,22 @@ def test_foreign_keys(t):
 
 
 def test_volume(t):
-    assert len(t["ansokan"]) >= 150
-    assert len(t["gard"]) >= 120
+    """The brief: 400 sokande, 550 gard, 600 ansokan."""
+    assert (len(t["sokande"]), len(t["gard"]), len(t["ansokan"])) == (400, 550, 600)
+    assert (N_SOKANDE, N_GARD, N_ANSOKAN) == (400, 550, 600)
+
+
+def test_problem_counts_match_the_plan():
+    """Each deliberate problem, counted from the CSVs, matches PROBLEMS; no application has two."""
+    counts = count_problems()
+    assert {k: counts[k] for k in PROBLEMS} == PROBLEMS
+    assert counts["(overlapping problems)"] == 0
+    assert counts["applicants whose farms together pass the cap (R6)"] == N_CAP_APPLICANTS
+
+
+def test_about_85_percent_correct():
+    assert count_problems()["correct applications"] == N_CORRECT == 510
+    assert N_CORRECT / N_ANSOKAN == 0.85
 
 
 def test_worked_example_is_present(t):
@@ -87,26 +104,20 @@ def test_worked_example_is_present(t):
 
 
 def test_edge_cases_are_present(t):
-    gard = {g["gardsnummer"]: g for g in t["gard"]}
     apps = t["ansokan"]
     numbers = [a["gardsnummer"] for a in apps]
     dates = {a["inkommen_datum"] for a in apps}
     areas = {a["betesmark_ha"] for a in apps}
 
     assert any(not re.fullmatch(r"FG-\d{5}", n) for n in numbers)                       # R1/D-01 malformed
-    assert any(re.fullmatch(r"FG-\d{5}", n) and n not in gard for n in numbers)         # R1/D-01 unknown
     assert {"2026-12-31", "2027-01-01"} <= {g["registrerad_datum"] for g in t["gard"]}  # D-02
     assert {"2027-02-28", "2027-03-01", "2027-04-15", "2027-04-16",
             "2027-05-06", "2027-05-10", "2027-05-11"} <= dates                          # R2/D-03/D-04
     assert {"50", "100", "140"} <= areas                                                # R4/D-06
-    assert {"0.4", "0.42", "-5", ""} <= areas                                           # R9, D-14
+    assert {"0.4", "0.42", "0.5", ""} <= areas                                          # R9, D-14
+    assert any(a.startswith("-") for a in areas)                                        # D-14
     assert "" in dates                                                                  # D-14
     assert any(d["antal"] == "0" for d in t["djur"])                                    # R3/D-14
     assert any(n > 1 for n in Counter(numbers).values())                                # R7/D-09
     assert "2027-03-01" in {g["eko_fran"] for g in t["gard"]}                           # R8/D-10
     assert "2027-04-14" in {g["eko_till"] for g in t["gard"]}                           # R8/D-10
-
-    # R6/D-08: an applicant with three applications of 70 ha each
-    per_applicant = Counter(gard[a["gardsnummer"]]["sokande_id"]
-                            for a in apps if a["gardsnummer"] in gard and a["betesmark_ha"] == "70")
-    assert max(per_applicant.values()) >= 3
