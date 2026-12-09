@@ -1,12 +1,14 @@
 openapi: 3.1.0
 info:
   title: Fiktivt betesstöd 2027 API
-  version: 0.1.0
+  version: 0.2.0
   description: >-
     API for the fictional grazing support "Fiktivt betesstöd 2027".
     Everything here is fictional: no real agency rules, code or data.
     Spec first: change this file before changing an endpoint; a backend test
-    checks that the FastAPI app matches it.
+    checks that the FastAPI app matches it, and that every operation returns its
+    200 example for the fixed test data set (plan/spec/09-api.md 6.7).
+    Rules R1-R9 are in docs/rules.md, interpretations D-nn in docs/decision-log.md.
 servers:
   - url: http://localhost:8000
     description: Local development
@@ -39,7 +41,260 @@ paths:
                 $ref: "#/components/schemas/HelloResponse"
               example:
                 message: hello betestod
+  /berakna:
+    post:
+      operationId: berakna
+      summary: Decide one application on its own (the engine's berakna_stod).
+      description: >-
+        Business-invalid input is decided, not refused: a missing date, an area that is
+        missing, negative or 0, or no farm gives AVSLAG with its reason code (D-14, D-17, R1).
+        Structurally invalid input gives 422: an unknown djurslag, an antal that is not an
+        integer >= 0, or a date that is not a real YYYY-MM-DD date (D-19). R7 never applies,
+        and the R6 cap applies to this application alone.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BerakningRequest"
+            example:
+              ansokan:
+                ansokan_id: A-0001
+                gardsnummer: FG-10001
+                inkommen_datum: "2027-04-02"
+                betesmark_ha: 30
+              gard:
+                registrerad_datum: "2012-05-14"
+                eko_fran: null
+                eko_till: null
+              djur:
+                - djurslag: NOT_OVER_6M
+                  antal: 20
+                - djurslag: FAR_GET
+                  antal: 10
+      responses:
+        "200":
+          description: The decision and its full calculation trace (the worked example in docs/rules.md).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BerakningResponse"
+              example:
+                ansokan_id: A-0001
+                beslut: BEVILJAD
+                belopp_kr: 36000
+                orsak: ""
+                koder: []
+                utbetalning:
+                  utbetald_datum: "2027-12-20"
+                  belopp_kr: 36000
+                berakning:
+                  avslag_steg: null
+                  forseningsdagar: 0
+                  de_totalt: 21.5
+                  stodberattigad_areal_ha: 30
+                  belopp_utan_r5: 36000
+                  grundbelopp: 36000
+                  eko: false
+                  belopp_fore_tak_kr: 36000
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /beslut:
+    get:
+      operationId: listBeslut
+      summary: List the decisions for the loaded data set, filtered and paged.
+      description: >-
+        Items are ordered by ansokan_id. total counts every match before limit and offset.
+      parameters:
+        - name: beslut
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/BeslutTyp"
+        - name: lan
+          in: query
+          required: false
+          description: The county of the farm (gard.lan).
+          schema:
+            $ref: "#/components/schemas/Lan"
+        - name: orsak
+          in: query
+          required: false
+          description: >-
+            A reason code or its prefix. An item matches p if any of its koder c has
+            c == p or starts with p + ":", so R2 matches R2 and R2:-3%, and DATA matches
+            both DATA codes.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: One page of decisions.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BeslutLista"
+              example:
+                total: 3
+                limit: 50
+                offset: 0
+                items:
+                  - ansokan_id: A-0001
+                    gardsnummer: FG-10001
+                    sokande_id: S-0001
+                    namn: Agnes Backlund
+                    lan: Kalmar
+                    beslut: BEVILJAD
+                    belopp_kr: 36000
+                    orsak: ""
+                  - ansokan_id: A-0002
+                    gardsnummer: FG-10002
+                    sokande_id: S-0002
+                    namn: Hugo Ekstrand
+                    lan: Skåne
+                    beslut: DELVIS
+                    belopp_kr: 34920
+                    orsak: R2:-3%
+                  - ansokan_id: A-0003
+                    gardsnummer: FG-1234
+                    sokande_id: null
+                    namn: null
+                    lan: null
+                    beslut: AVSLAG
+                    belopp_kr: 0
+                    orsak: R1
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /ansokan/{ansokan_id}:
+    get:
+      operationId: getAnsokan
+      summary: One application with its farm, applicant, animals, decision, payout and trace.
+      parameters:
+        - name: ansokan_id
+          in: path
+          required: true
+          schema:
+            type: string
+          example: A-0002
+      responses:
+        "200":
+          description: The application (A-0002 is 3 working days late, R2).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnsokanDetalj"
+              example:
+                ansokan:
+                  ansokan_id: A-0002
+                  gardsnummer: FG-10002
+                  inkommen_datum: "2027-04-20"
+                  betesmark_ha: 30
+                gard:
+                  gardsnummer: FG-10002
+                  sokande_id: S-0002
+                  lan: Skåne
+                  registrerad_datum: "2015-03-01"
+                  eko_fran: null
+                  eko_till: null
+                sokande:
+                  sokande_id: S-0002
+                  namn: Hugo Ekstrand
+                  lan: Skåne
+                djur:
+                  - djurslag: NOT_OVER_6M
+                    antal: 20
+                  - djurslag: FAR_GET
+                    antal: 10
+                beslut:
+                  beslut: DELVIS
+                  belopp_kr: 34920
+                  orsak: R2:-3%
+                  koder: [R2:-3%]
+                utbetalning:
+                  utbetald_datum: "2027-12-20"
+                  belopp_kr: 34920
+                berakning:
+                  avslag_steg: null
+                  forseningsdagar: 3
+                  de_totalt: 21.5
+                  stodberattigad_areal_ha: 30
+                  belopp_utan_r5: 36000
+                  grundbelopp: 36000
+                  eko: false
+                  belopp_fore_tak_kr: 34920
+        "404":
+          description: No application with this ansokan_id.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDetail"
+              example:
+                detail: ansokan not found
+  /statistik:
+    get:
+      operationId: getStatistik
+      summary: Totals for the loaded data set.
+      responses:
+        "200":
+          description: Counts and amounts per decision, county and reason code.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Statistik"
+              example:
+                antal_ansokningar: 3
+                per_beslut:
+                  - beslut: BEVILJAD
+                    antal: 1
+                    belopp_kr: 36000
+                  - beslut: DELVIS
+                    antal: 1
+                    belopp_kr: 34920
+                  - beslut: AVSLAG
+                    antal: 1
+                    belopp_kr: 0
+                antal_utbetalningar: 2
+                totalt_utbetalt_kr: 70920
+                per_lan:
+                  - lan: Kalmar
+                    antal: 1
+                    beviljade: 1
+                    belopp_kr: 36000
+                  - lan: Skåne
+                    antal: 1
+                    beviljade: 1
+                    belopp_kr: 34920
+                  - lan: null
+                    antal: 1
+                    beviljade: 0
+                    belopp_kr: 0
+                per_orsak:
+                  - kod: R1
+                    antal: 1
+                  - kod: R2:-%
+                    antal: 1
 components:
+  responses:
+    ValidationError:
+      description: Structurally invalid input (FastAPI's validation error format).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/HTTPValidationError"
   schemas:
     HealthResponse:
       type: object
@@ -54,3 +309,332 @@ components:
       properties:
         message:
           type: string
+    Djurslag:
+      description: Animal type (R3, D-05). DE per animal 1.0 / 0.4 / 0.15.
+      type: string
+      enum: [NOT_OVER_6M, NOT_UNDER_6M, FAR_GET]
+    BeslutTyp:
+      description: The decision (D-15).
+      type: string
+      enum: [BEVILJAD, DELVIS, AVSLAG]
+    AvslagSteg:
+      description: The check that rejected an application.
+      type: string
+      enum: [DATA, R1, R7, R2, R3, R9]
+    Lan:
+      description: One of Sweden's 21 counties (docs/data-model.md).
+      type: string
+      enum: [Stockholm, Uppsala, Södermanland, Östergötland, Jönköping, Kronoberg, Kalmar, Gotland,
+             Blekinge, Skåne, Halland, Västra Götaland, Värmland, Örebro, Västmanland, Dalarna,
+             Gävleborg, Västernorrland, Jämtland, Västerbotten, Norrbotten]
+    BerakningRequest:
+      type: object
+      required: [ansokan, gard, djur]
+      properties:
+        ansokan:
+          type: object
+          required: [gardsnummer, inkommen_datum, betesmark_ha]
+          properties:
+            ansokan_id:
+              type: string
+              maxLength: 20
+              default: A-0000
+            gardsnummer:
+              type: string
+              maxLength: 50
+              description: May be malformed (then R1, D-01).
+            inkommen_datum:
+              type: [string, "null"]
+              format: date
+              description: YYYY-MM-DD. null gives DATA:inkommen_datum (D-14).
+            betesmark_ha:
+              type: [number, "null"]
+              minimum: -1000000
+              maximum: 1000000
+              description: Negative, 0 or null gives DATA:betesmark_ha (D-14, D-17).
+        gard:
+          description: The farm. null means it is not registered (R1).
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [registrerad_datum, eko_fran, eko_till]
+              properties:
+                registrerad_datum:
+                  type: string
+                  format: date
+                eko_fran:
+                  type: [string, "null"]
+                  format: date
+                eko_till:
+                  type: [string, "null"]
+                  format: date
+        djur:
+          type: array
+          maxItems: 10
+          description: May be empty. Rows of one djurslag are added together (D-19).
+          items:
+            $ref: "#/components/schemas/DjurRad"
+    DjurRad:
+      type: object
+      required: [djurslag, antal]
+      properties:
+        djurslag:
+          $ref: "#/components/schemas/Djurslag"
+        antal:
+          type: integer
+          minimum: 0
+    Trace:
+      description: >-
+        The intermediate values behind a decision (docs/data-model.md, berakning). A field
+        is null when the application was rejected before the step that sets it. Decimals
+        are for display only.
+      type: object
+      required: [avslag_steg, forseningsdagar, de_totalt, stodberattigad_areal_ha, belopp_utan_r5,
+                 grundbelopp, eko, belopp_fore_tak_kr]
+      properties:
+        avslag_steg:
+          oneOf:
+            - $ref: "#/components/schemas/AvslagSteg"
+            - type: "null"
+        forseningsdagar:
+          type: [integer, "null"]
+          minimum: 0
+          maximum: 16
+        de_totalt:
+          type: [number, "null"]
+        stodberattigad_areal_ha:
+          type: [number, "null"]
+        belopp_utan_r5:
+          type: [number, "null"]
+        grundbelopp:
+          type: [number, "null"]
+        eko:
+          type: [boolean, "null"]
+        belopp_fore_tak_kr:
+          type: [integer, "null"]
+    Utbetalning:
+      description: The payout (D-12). Only for amounts of 500 kr or more.
+      type: object
+      required: [utbetald_datum, belopp_kr]
+      properties:
+        utbetald_datum:
+          type: string
+          format: date
+        belopp_kr:
+          type: integer
+          minimum: 500
+    BerakningResponse:
+      type: object
+      required: [ansokan_id, beslut, belopp_kr, orsak, koder, utbetalning, berakning]
+      properties:
+        ansokan_id:
+          type: string
+        beslut:
+          $ref: "#/components/schemas/BeslutTyp"
+        belopp_kr:
+          type: integer
+        orsak:
+          type: string
+          description: The reason codes joined with ";" (D-16, D-21). Empty for a full BEVILJAD.
+        koder:
+          type: array
+          items:
+            type: string
+        utbetalning:
+          oneOf:
+            - $ref: "#/components/schemas/Utbetalning"
+            - type: "null"
+        berakning:
+          $ref: "#/components/schemas/Trace"
+    BeslutRad:
+      type: object
+      required: [ansokan_id, gardsnummer, sokande_id, namn, lan, beslut, belopp_kr, orsak]
+      properties:
+        ansokan_id:
+          type: string
+        gardsnummer:
+          type: string
+        sokande_id:
+          type: [string, "null"]
+        namn:
+          type: [string, "null"]
+        lan:
+          description: The farm's county; null when no farm has the farm number.
+          oneOf:
+            - $ref: "#/components/schemas/Lan"
+            - type: "null"
+        beslut:
+          $ref: "#/components/schemas/BeslutTyp"
+        belopp_kr:
+          type: integer
+        orsak:
+          type: string
+    BeslutLista:
+      type: object
+      required: [total, limit, offset, items]
+      properties:
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BeslutRad"
+    AnsokanDetalj:
+      type: object
+      required: [ansokan, gard, sokande, djur, beslut, utbetalning, berakning]
+      properties:
+        ansokan:
+          type: object
+          required: [ansokan_id, gardsnummer, inkommen_datum, betesmark_ha]
+          properties:
+            ansokan_id:
+              type: string
+            gardsnummer:
+              type: string
+            inkommen_datum:
+              type: [string, "null"]
+              format: date
+            betesmark_ha:
+              type: [number, "null"]
+        gard:
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [gardsnummer, sokande_id, lan, registrerad_datum, eko_fran, eko_till]
+              properties:
+                gardsnummer:
+                  type: string
+                sokande_id:
+                  type: string
+                lan:
+                  $ref: "#/components/schemas/Lan"
+                registrerad_datum:
+                  type: string
+                  format: date
+                eko_fran:
+                  type: [string, "null"]
+                  format: date
+                eko_till:
+                  type: [string, "null"]
+                  format: date
+        sokande:
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [sokande_id, namn, lan]
+              properties:
+                sokande_id:
+                  type: string
+                namn:
+                  type: string
+                lan:
+                  $ref: "#/components/schemas/Lan"
+        djur:
+          type: array
+          items:
+            $ref: "#/components/schemas/DjurRad"
+        beslut:
+          type: object
+          required: [beslut, belopp_kr, orsak, koder]
+          properties:
+            beslut:
+              $ref: "#/components/schemas/BeslutTyp"
+            belopp_kr:
+              type: integer
+            orsak:
+              type: string
+            koder:
+              type: array
+              items:
+                type: string
+        utbetalning:
+          oneOf:
+            - $ref: "#/components/schemas/Utbetalning"
+            - type: "null"
+        berakning:
+          $ref: "#/components/schemas/Trace"
+    Statistik:
+      type: object
+      required: [antal_ansokningar, per_beslut, antal_utbetalningar, totalt_utbetalt_kr, per_lan, per_orsak]
+      properties:
+        antal_ansokningar:
+          type: integer
+        per_beslut:
+          description: Always three rows, in the order BEVILJAD, DELVIS, AVSLAG.
+          type: array
+          items:
+            type: object
+            required: [beslut, antal, belopp_kr]
+            properties:
+              beslut:
+                $ref: "#/components/schemas/BeslutTyp"
+              antal:
+                type: integer
+              belopp_kr:
+                type: integer
+        antal_utbetalningar:
+          type: integer
+        totalt_utbetalt_kr:
+          type: integer
+        per_lan:
+          description: >-
+            Per farm county; null for applications whose farm number matches no farm.
+            beviljade = BEVILJAD + DELVIS. Sorted by belopp_kr descending, then lan, null last.
+          type: array
+          items:
+            type: object
+            required: [lan, antal, beviljade, belopp_kr]
+            properties:
+              lan:
+                oneOf:
+                  - $ref: "#/components/schemas/Lan"
+                  - type: "null"
+              antal:
+                type: integer
+              beviljade:
+                type: integer
+              belopp_kr:
+                type: integer
+        per_orsak:
+          description: >-
+            Per reason code, with every R2:-N% grouped as R2:-%. Sorted by antal descending,
+            then kod.
+          type: array
+          items:
+            type: object
+            required: [kod, antal]
+            properties:
+              kod:
+                type: string
+              antal:
+                type: integer
+    ErrorDetail:
+      type: object
+      required: [detail]
+      properties:
+        detail:
+          type: string
+    HTTPValidationError:
+      type: object
+      required: [detail]
+      properties:
+        detail:
+          type: array
+          items:
+            type: object
+            required: [loc, msg, type]
+            properties:
+              loc:
+                type: array
+                items:
+                  oneOf:
+                    - type: string
+                    - type: integer
+              msg:
+                type: string
+              type:
+                type: string

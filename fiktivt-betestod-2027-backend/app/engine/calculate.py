@@ -149,9 +149,13 @@ def berakna_alla(dataset: Dataset) -> Resultat:
     return Resultat(
         berakningar=berakningar,
         beslut=tuple(Beslut(b.ansokan_id, b.beslut, b.belopp_kr, b.orsak) for b in berakningar),
-        utbetalningar=tuple(Utbetalning(b.ansokan_id, UTBETALNINGSDAG, b.belopp_kr)
-                            for b in berakningar if b.belopp_kr >= MINSTA_BELOPP),
+        utbetalningar=tuple(u for b in berakningar if (u := utbetalning(b)) is not None),
     )
+
+
+def utbetalning(b: Berakning) -> Utbetalning | None:
+    """Step 9: the payout of a decision, if it has one (R9, D-11, D-12)."""
+    return Utbetalning(b.ansokan_id, UTBETALNINGSDAG, b.belopp_kr) if b.belopp_kr >= MINSTA_BELOPP else None
 
 
 def _berakning(s: _Spar) -> Berakning:

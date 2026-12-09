@@ -20,6 +20,11 @@ uv run pytest                                   # tests, incl. the OpenAPI contr
 uv run uvicorn app.main:app --reload --port 8000
 ```
 
+At startup the API reads the input data and decides every application with the engine:
+from Postgres if `DATABASE_URL` is set, otherwise from the CSVs in `DATA_DIR` (default
+`data/`). It never reads the `beslut` table. Endpoints and examples:
+[fiktivt-betestod-2027-openapi/openapi.yaml](fiktivt-betestod-2027-openapi/openapi.yaml).
+
 Test data (Phase 1): six CSVs in `data/`, generated with seed 2027 (same output every run):
 
 ```bash
@@ -39,8 +44,9 @@ npm install
 npm run web                                     # Expo dev server; press w to open the browser
 ```
 
-Before the API endpoints exist (#9), run the frontend against built-in fixture data
-(the three applications from `plan/spec/09-api.md` 6.7) with mock mode:
+To work on the screens without a backend, run the frontend against built-in fixture data
+(the three applications from `plan/spec/09-api.md` 6.7) with mock mode. The real API gives
+the same answers for that data set (`tests/fixtures/minimal/`):
 
 ```bash
 EXPO_PUBLIC_API_MOCK=1 npm run web
