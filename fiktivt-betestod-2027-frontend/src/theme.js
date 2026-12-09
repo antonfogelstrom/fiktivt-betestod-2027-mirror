@@ -30,6 +30,29 @@ export const colors = {
   farmerSuit: '#499fb6', // --jv-mellan-bla (boiler suit)
   farmerSkin: '#e6d7bd', // --jv-ljus-brun
   farmerHat: '#fbef74', // --jv-ljus-gul (straw hat)
+  mill: '#e7e7e4', // --jv-gra-010 (windmill tower)
+  sail: '#fffef5', // --jv-latt-beige (windmill sails)
+  henComb: '#9c261c', // --jv-mork-rod
+  henBeak: '#dd7300', // --jv-mellan-orange
+  bird: '#1b1b18', // --jv-gra-090 (swallows)
+  wheatEar: '#fbef74', // --jv-ljus-gul
+  wheatStem: '#ad8843', // --jv-mellan-brun
+  leaves: '#609a6c', // --jv-mellan-gron (apple tree)
+  apple: '#9c261c', // --jv-mork-rod
+  scarecrowShirt: '#9c261c', // --jv-mork-rod
+  cat: '#dd7300', // --jv-mellan-orange
+  hive: '#fbef74', // --jv-ljus-gul (straw bee skep)
+  bee: '#fbef74', // --jv-ljus-gul
+  firefly: '#fbef74', // --jv-ljus-gul
+  city: '#525147', // --jv-gra-070 (town on the horizon)
+  cityWindow: '#fbef74', // --jv-ljus-gul (lit windows)
+  beacon: '#9c261c', // --jv-mork-rod (mast and plane lights)
+  plane: '#d0cfc8', // --jv-gra-020
+  train: '#9c261c', // --jv-mork-rod
+  rail: '#37362f', // --jv-gra-080
+  turbine: '#d0cfc8', // --jv-gra-020
+  balloonA: '#dd7300', // --jv-mellan-orange
+  balloonB: '#fbef74', // --jv-ljus-gul
   text: '#fffef5', // --jv-latt-beige
   heading: '#fffef5', // --jv-latt-beige
   gray060: '#e7e7e4', // --jv-gra-010 (muted text)
