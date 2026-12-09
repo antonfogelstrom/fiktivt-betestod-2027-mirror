@@ -5,8 +5,8 @@
 > [docs/data-model.md](docs/data-model.md). Interpretations: [docs/decision-log.md](docs/decision-log.md).
 > Progress log: [memory.md](memory.md).
 >
-> **Status: draft for review. No code has been written.** Nothing below is built until
-> the decisions in section 1 are signed off (CLAUDE.md: plan first, decision log before code).
+> **Status: section 1 decided on 2026-12-09: every recommendation was adopted.**
+> The build specification is [spec.md](spec.md); where the two differ, spec.md wins.
 
 ## Contents
 
@@ -58,6 +58,8 @@ No local Postgres install, so local Postgres runs in Docker.
 ---
 
 ## 1. Decisions needed before building
+
+> **Decided (2026-12-09):** the team adopted every recommendation below. Final wording: [spec/06-decisions.md, section 0.1](spec/06-decisions.md#01-decision-record).
 
 ### 1a. New interpretations (go into the decision log as D-17–D-23)
 
