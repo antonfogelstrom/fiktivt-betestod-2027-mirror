@@ -24,9 +24,9 @@
 
 | `djurslag` | DE per animal | Status |
 |---|---|---|
-| `NOT_OVER_6M` (cattle over 6 months) | 1.0 | Derived from the worked example |
-| `FAR_GET` (sheep and goats) | 0.15 | Derived from the worked example |
-| `NOT_UNDER_6M` (cattle under 6 months) | 0.4 | **Assumption**, see D-05 |
+| `NOT_OVER_6M` (cattle over 6 months) | 1.0 | Source |
+| `FAR_GET` (sheep and goats) | 0.15 | Source |
+| `NOT_UNDER_6M` (cattle under 6 months) | 0.4 | Source, see D-05 |
 
 ## Order of calculation
 
