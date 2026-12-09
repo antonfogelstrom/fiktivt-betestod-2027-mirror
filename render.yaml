@@ -22,12 +22,13 @@ services:
     # Managed with uv: Render adds uv because uv.lock is in rootDir.
     # --frozen installs exactly what uv.lock says; --no-dev skips the test deps.
     buildCommand: uv sync --frozen --no-dev
-    startCommand: uv run --no-dev uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    # Loads data/*.csv into Postgres first (drop + recreate, so every start resets the tables).
+    startCommand: uv run --no-dev python scripts/load_data.py && uv run --no-dev uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
     envVars:
       - key: PYTHON_VERSION # wins over .python-version
         value: 3.11.9
-      - key: DATABASE_URL # not used yet
+      - key: DATABASE_URL # used by scripts/load_data.py
         fromDatabase:
           name: betesstod-db
           property: connectionString

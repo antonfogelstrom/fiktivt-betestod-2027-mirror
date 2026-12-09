@@ -1,0 +1,3 @@
+# Generated test data must stay byte-identical to the generator's output (LF),
+# also on Windows checkouts with core.autocrlf=true (tests/test_data.py checks it).
+data/*.csv text eol=lf
