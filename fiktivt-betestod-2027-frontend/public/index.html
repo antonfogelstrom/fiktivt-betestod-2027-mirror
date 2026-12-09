@@ -1,0 +1,46 @@
+<!doctype html>
+<!--
+  Custom web template: `npx expo export --platform web` uses this file in place of
+  Expo's default index.html, and copies the rest of public/ into dist/ unchanged.
+  It is the default template plus the web app manifest, so Android Chrome can
+  install the site as a fullscreen app (see public/manifest.json).
+-->
+<html lang="%LANG_ISO_CODE%">
+  <head>
+    <meta charset="utf-8" />
+    <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <title>%WEB_TITLE%</title>
+    <!-- Installable app: display mode, splash colours and icons live in the manifest -->
+    <link rel="manifest" href="/manifest.json" />
+    <!-- Same night green as COLORS.sky in App.js -->
+    <meta name="theme-color" content="#0b1f14" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
+    <style id="expo-reset">
+      /* These styles make the body full-height */
+      html,
+      body {
+        height: 100%;
+        /* Dark from the first paint, so there's no white flash before React mounts */
+        background-color: #0b1f14;
+      }
+      /* These styles disable body scrolling if you are using <ScrollView> */
+      body {
+        overflow: hidden;
+      }
+      /* These styles make the root element full-height */
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+    </style>
+  </head>
+
+  <body>
+    <noscript> You need to enable JavaScript to run this app. </noscript>
+    <!-- The root element for your Expo app. -->
+    <div id="root"></div>
+  </body>
+</html>
