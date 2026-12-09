@@ -1,8 +1,6 @@
 # Decision log: interpretations of the rules
 
 The source (workshop page, steps 3–4) leaves these questions open. Each entry is an
-**ASSUMPTION** until the team confirms it, then it changes to **CONFIRMED**.
-Code and tests cite the ID (e.g. `# D-04`).
 
 Relevant 2027 dates: Easter Sunday 28 March, 1 May is a Saturday,
 Ascension Day is **Thursday 6 May**. 15 April is a Thursday and 10 May a Monday.

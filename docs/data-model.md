@@ -35,7 +35,7 @@ sokande 1──n gard 1──n ansokan 1──n djur
 
 | Field | Type | Note |
 |---|---|---|
-| `ansokan_id` | text, PK | Format `A-0001` (assumption) |
+| `ansokan_id` | text, PK | Format `A-0001` |
 | `gardsnummer` | text | Not a hard FK: test data contains malformed farm numbers |
 | `inkommen_datum` | date, nullable | R2 |
 | `betesmark_ha` | numeric, nullable | Can be negative or missing in the test data |
