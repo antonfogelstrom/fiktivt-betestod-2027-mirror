@@ -9,7 +9,7 @@
   <head>
     <meta charset="utf-8" />
     <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover" />
     <title>%WEB_TITLE%</title>
     <!-- Installable app: display mode, splash colours and icons live in the manifest -->
     <link rel="manifest" href="/manifest.json" />
@@ -22,8 +22,10 @@
       html,
       body {
         height: 100%;
-        /* Dark from the first paint, so there's no white flash before React mounts */
-        background-color: #2e614c;
+        /* The header's colour as it looks on screen (colors.headerBg over colors.page in
+           src/theme.js), so the safe-area strip beside the camera blends into the header.
+           Also dark from the first paint, so there's no white flash before React mounts. */
+        background-color: #254235;
       }
       /* These styles disable body scrolling if you are using <ScrollView> */
       body {
@@ -34,6 +36,11 @@
         display: flex;
         height: 100%;
         flex: 1;
+        /* Keep the app clear of the camera cutout and the gesture bar. The insets are 0 outside
+           the fullscreen app, and the strips they leave show the body's header colour. */
+        box-sizing: border-box;
+        padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+          env(safe-area-inset-left);
       }
     </style>
   </head>
