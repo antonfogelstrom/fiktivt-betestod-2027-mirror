@@ -1,8 +1,13 @@
 """Load data/*.csv into Postgres (Phase 1).
 
-Drops and recreates the six tables (db/schema.sql), then COPYs each CSV in.
-Running it again gives the same result. Reads the connection string from
-DATABASE_URL (set by render.yaml on Render).
+Drops and recreates the seven tables (db/schema.sql), then COPYs the six CSVs
+in, by explicit name (so data/README.md is ignored). berakning has no CSV: it
+stays empty until the engine runs (issue #8). Running it again gives the same
+result. Reads the connection string from DATABASE_URL (set by render.yaml on
+Render).
+
+data/beslut.csv must stay header-only: COPY reads an unquoted empty field as
+NULL, and beslut.orsak is NOT NULL (an empty orsak would break the load).
 
 Note: on Render this runs at every API start, so the tables are reset to the
 CSVs each time (the free tier restarts after idling). Revisit in Phase 3 once

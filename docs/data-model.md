@@ -4,11 +4,10 @@ Seven tables, stored in PostgreSQL. Six of them also exist as CSVs in `data/` (U
 comma-separated, header row): the test-data generator writes them, the workshop asks for
 them, and they seed the database. The seventh, `berakning`, is engine output only and has
 no CSV in `data/`. Dates are ISO (`YYYY-MM-DD`). Table and field names stay Swedish, as in
-the source.
+the source. `data/README.md`, written by the same generator, is the answer key: every
+deliberate case in the data and the data-quality check that must find it.
 The source gives fields and relationships. **The types and constraints below are our own
-assumptions.** `db/schema.sql` implements this model. Until issue #7 is merged, it lacks the
-`berakning` table and every constraint below except `djur.djurslag`, `beslut.beslut` and the
-two `utbetalning` CHECKs.
+assumptions.** `db/schema.sql` implements this model.
 
 ```
 sokande 1──n gard 1──n ansokan 1──n djur

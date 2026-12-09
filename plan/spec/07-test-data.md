@@ -79,6 +79,34 @@ empty `berakning` table.
 
 ## 5. Test data changes
 
+> **As built (issue #7, 2026-12-09).** This section was written against the #4 generator.
+> Before #7 was built, #19 replaced that generator with one that holds the Phase 1 brief:
+> exactly 400 `sokande`, 550 `gard` and 600 `ansokan`, 90 counted problems (`PROBLEMS`) and
+> 510 correct applications (85%). The team decided:
+>
+> - **N1–N11 are absorbed, not appended.** They take the place of normal and random problem
+>   cases, so the volumes and every `PROBLEMS` count stay the same. A new case with a problem
+>   counts towards it. N3 and N4 are among the 8 late applications. N5's 05-12 application is
+>   among the 4 after 10 May, and N6's undated one among the 3 missing dates. N7 and N9 are
+>   among the 8 with low density. N5's and N6's second applications are among the 30
+>   duplicates. N2 is one of the 8 cap applicants.
+> - **Zero area:** the problem "negative betesmark_ha" is now "zero or negative
+>   betesmark_ha (D-14, D-17)": 3 = 2 negative + N1, which matches DQ-03.
+>
+> Names: there is no `add_edge_cases()` or `edge_farm()`. The new cases are the `NEW_CASES`
+> table in `scripts/generate_data.py`, each on its own applicant, and `normal_date()` is
+> `window_date()`. Besides N1–N11, the answer key lists the boundary cases (`B01`–`B21`), the
+> problem categories (`P01`–`P10`) and the cap applicants (`C01`). N1–N11 are checked in their
+> own test, `test_new_cases_are_present`.
+>
+> Since #19, these rows of 5.4 are no longer fixed cases in the seed data: the malformed
+> numbers and `FG-00001` (now 20 random typos of real farm numbers, so no valid number is
+> missing from `gard`), 4.9 DE, the 20 ha `STANDARD_HERD` applications received 04-16, 05-06,
+> 05-07 and 05-10 (those dates now carry random areas and herds, and 05-07 is N4), the 3 × 70 ha
+> and 2 × 70 ha applicants (now random cap applicants with 45–70 ha per farm), the 03-10/04-01
+> and 03-25 duplicates (now random), organic 40 ha received 04-22, and 60 ha with 6 DE.
+> `data/README.md` is the authoritative list of the cases in the data.
+
 ### 5.1 New cases in `Generator.add_edge_cases()`
 
 They are appended **after** the existing cases. Adding them changes the random sequence and the
