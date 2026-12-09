@@ -1,4 +1,5 @@
 # Render Blueprint for Fiktivt betesstöd 2027 (all fictional data).
+# Monorepo: each service builds from its own rootDir below.
 # Free tier: the API sleeps after ~15 min idle (cold start ~1 min),
 # and free Postgres databases expire after 30 days.
 
@@ -17,28 +18,29 @@ services:
     runtime: python
     plan: free
     region: frankfurt
-    rootDir: backend
-    buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    rootDir: fiktivt-betestod-2027-backend
+    # Managed with uv: Render adds uv because uv.lock is in rootDir.
+    # --frozen installs exactly what uv.lock says; --no-dev skips the test deps.
+    buildCommand: uv sync --frozen --no-dev
+    startCommand: uv run --no-dev uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
     envVars:
-      - key: PYTHON_VERSION
+      - key: PYTHON_VERSION # wins over .python-version
         value: 3.11.9
-      - key: DATABASE_URL
+      - key: DATABASE_URL # not used yet
         fromDatabase:
           name: betesstod-db
           property: connectionString
-      - key: CORS_ORIGIN_HOST # frontend host, without https://
-        fromService:
-          name: betesstod-app
-          type: web
-          property: host
+      # The frontend's public URL, with or without Render's random suffix.
+      # (fromService "host" is the private-network host and static sites don't have one.)
+      - key: CORS_ALLOW_ORIGIN_REGEX
+        value: 'https://betesstod-app(-[a-z0-9]+)?\.onrender\.com'
 
   # Expo (React Native) frontend, built for web and served as a static site
   - type: web
     name: betesstod-app
     runtime: static
-    rootDir: frontend
+    rootDir: fiktivt-betestod-2027-frontend
     buildCommand: npm ci && npx expo export --platform web
     staticPublishPath: dist
     routes:
@@ -46,8 +48,10 @@ services:
         source: /*
         destination: /index.html
     envVars:
-      - key: EXPO_PUBLIC_API_HOST # backend host, without https://
-        fromService:
-          name: betesstod-api
-          type: web
-          property: host
+      - key: NODE_VERSION
+        value: "24"
+      # Inlined into the bundle at build time. The browser needs the API's public URL;
+      # fromService "host" would give the private-network host, which it can't reach.
+      # If Render gives the API a suffixed URL (name taken), put the real URL here and redeploy.
+      - key: EXPO_PUBLIC_API_URL
+        value: https://betesstod-api.onrender.com

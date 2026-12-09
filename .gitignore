@@ -1,0 +1,10 @@
+# Python (backend)
+.venv/
+__pycache__/
+.pytest_cache/
+
+# Secrets and OS files
+.env
+.DS_Store
+
+# Frontend ignores live in fiktivt-betestod-2027-frontend/.gitignore

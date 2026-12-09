@@ -1,0 +1,20 @@
+[project]
+name = "betesstod-api"
+version = "0.1.0"
+description = "API for Fiktivt betesstöd 2027 (all data fictional)."
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.166.0",
+    "uvicorn>=0.56.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.1",
+    "pytest>=9.2.0",
+    "pyyaml>=6.0.4",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

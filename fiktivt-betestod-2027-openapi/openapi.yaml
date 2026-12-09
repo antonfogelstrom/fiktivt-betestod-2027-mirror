@@ -1,0 +1,56 @@
+openapi: 3.1.0
+info:
+  title: Fiktivt betesstöd 2027 API
+  version: 0.1.0
+  description: >-
+    API for the fictional grazing support "Fiktivt betesstöd 2027".
+    Everything here is fictional: no real agency rules, code or data.
+    Spec first: change this file before changing an endpoint; a backend test
+    checks that the FastAPI app matches it.
+servers:
+  - url: http://localhost:8000
+    description: Local development
+  - url: https://betesstod-api.onrender.com
+    description: Render (free tier; may take about a minute to wake up)
+paths:
+  /health:
+    get:
+      operationId: health
+      summary: Liveness check used by Render's health check.
+      responses:
+        "200":
+          description: The API is up.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+              example:
+                status: ok
+  /hello:
+    get:
+      operationId: hello
+      summary: Greeting used to smoke-test the backend-to-frontend chain.
+      responses:
+        "200":
+          description: A greeting.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelloResponse"
+              example:
+                message: hello betestod
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+    HelloResponse:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string

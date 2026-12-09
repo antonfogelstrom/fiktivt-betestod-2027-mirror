@@ -3,14 +3,20 @@
 We are a team covering all three workshop tracks: developer, BI and tester.
 
 ## Tools
-- Backend: Python 3.11, FastAPI, PostgreSQL, pytest. Lives in `backend/`.
-- Frontend: Expo (React Native), deployed as an Expo web static build. Lives in `frontend/`.
-- Hosting: Render free tier, defined in `render.yaml` (Blueprint).
+This is a monorepo: everything below lives in this one git repo.
+- Backend: Python 3.11 managed with uv (`pyproject.toml` + `uv.lock`, no requirements.txt), FastAPI, PostgreSQL, pytest (TestClient uses `httpx2`, not `httpx`). Lives in `fiktivt-betestod-2027-backend/`.
+- Frontend: Expo (React Native), deployed as an Expo web static build. Lives in `fiktivt-betestod-2027-frontend/`. Add packages with `npx expo install`.
+- API contract: OpenAPI spec shared by backend and frontend. Lives in `fiktivt-betestod-2027-openapi/openapi.yaml`. Spec first: change `openapi.yaml` before the endpoint; a backend test checks they match.
+- Hosting: Render free tier, defined in `render.yaml` (Blueprint) at the repo root.
 - Ask before adding dependencies.
 
 ## How we work
 - Plan first (plan mode), get the plan approved, then build.
 - Commit only when asked. Never push without being asked.
+- Pushing and PRs: always create a new branch named after the work and push that
+  (`git push -u origin <branch>`). Never push to `main` or reuse an existing branch.
+  The remote is Forgejo (codefloe.com), so `gh` doesn't work: share the compare link
+  (`…/compare/main...<branch>`) with a ready-to-paste PR title and description.
 - English for docs, comments and answers. Table and field names stay Swedish.
 
 ## Today's goals
